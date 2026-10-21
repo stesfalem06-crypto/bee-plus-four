@@ -85,6 +85,16 @@ class UnlockStore {
       lastDecision ??= const LaunchDecision(LaunchAction.legacyMode, 'no native guard');
     }
     await deviceId();
+    await publishStatus();
+  }
+
+  /// 1.0.7: plain locked/unlocked boolean for the 4 Updater (read by the native UnlockStatusProvider,
+  /// which only apps signed with the 4 key may query). No ids, codes or proofs — just the boolean.
+  static const statusKey = 'four_status_unlocked';
+  Future<void> publishStatus() async {
+    try {
+      await _prefs?.setBool(statusKey, isUnlocked);
+    } catch (_) {}
   }
 
   /// Friendly message for the lock screen (relocked copy, modified app…), or null.
@@ -354,6 +364,7 @@ class UnlockStore {
     try {
       await onFreshUnlock?.call(matched, payload.nonce);
     } catch (_) {}
+    await publishStatus();
     return const UnlockResult.ok('4 is unlocked on this phone.');
   }
 

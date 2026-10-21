@@ -14,6 +14,8 @@
          where allowBackup="false" no longer stops device-to-device transfer. hasFragileUserData="false":
          uninstall never offers to keep 4's data. The unlock itself is also bound to this phone at runtime
          (lib/licensing/device_binding.dart), so a copy that slips through still relocks. -->
+    <!-- 1.0.7: only apps signed with the 4 key (e.g. the 4 Updater) may read the locked/unlocked flag. -->
+    <permission android:name="com.four.permission.READ_UNLOCK_STATUS" android:protectionLevel="signature"/>
     <application
         android:label="4"
         android:name="${applicationName}"
@@ -65,6 +67,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <provider
+            android:name=".UnlockStatusProvider"
+            android:authorities="com.four.student.unlockstatus"
+            android:exported="true"
+            android:readPermission="com.four.permission.READ_UNLOCK_STATUS" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
