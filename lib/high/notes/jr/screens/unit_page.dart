@@ -126,6 +126,7 @@ class UnitPageState extends State<UnitPage> {
   void scrollToKey(GlobalKey key, {bool smooth = true, int tries = 0}) {
     final ctx = key.currentContext;
     if (ctx == null) return _seek(key, tries);
+    _seeking = false;
     if (!_scroll.hasClients) return;
     final ro = ctx.findRenderObject() as RenderBox?;
     final vpBox = _scroll.position.context.notificationContext?.findRenderObject() as RenderBox?;
@@ -151,9 +152,22 @@ class UnitPageState extends State<UnitPage> {
 
   /// [key]'s item is not built yet (it is further than the read-ahead): jump towards it, estimating from the items that
   /// are built, and try again next frame (the jump bar and "open at card" would otherwise do nothing)
-  void _seek(GlobalKey key, int tries) {
+  /// 1.0.6 "Tutor -> Open in Notes glitches": every [_seek] jump fires a ScrollMetricsNotification, and the "hold the
+  /// focus card" listener answered each one with a fresh scrollToKey -> a fresh seek chain (tries 0, direction reset).
+  /// Dozens of chains fought over the offset (the page flickered between far-apart spots) and the page could end at the
+  /// top. Now one seek chain at a time: a new one ([tries] 0) supersedes the old, and the hold waits while one runs.
+  bool _seeking = false;
+  int _seekGen = 0;
+
+  void _seek(GlobalKey key, int tries, [int? gen]) {
+    if (tries == 0) gen = ++_seekGen;
+    if (gen != _seekGen) return; // superseded by a newer seek
     final idx = _keyIndex[key];
-    if (idx == null || tries >= 24 || !_scroll.hasClients) return;
+    if (idx == null || tries >= 24 || !_scroll.hasClients) {
+      _seeking = false;
+      return;
+    }
+    _seeking = true;
     if (tries == 0) _seekDir = 0;
     int? lo, hi;
     var h = 0.0, n = 0;
@@ -184,7 +198,9 @@ class UnitPageState extends State<UnitPage> {
     }
     _scroll.jumpTo(target.clamp(pos.minScrollExtent, pos.maxScrollExtent));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) scrollToKey(key, smooth: false, tries: tries + 1);
+      if (!mounted || gen != _seekGen) return;
+      if (key.currentContext == null) return _seek(key, tries + 1, gen);
+      scrollToKey(key, smooth: false, tries: tries + 1);
     });
   }
 
@@ -285,9 +301,10 @@ class UnitPageState extends State<UnitPage> {
             if (n is UserScrollNotification) _holdKey = null;
             if (n is ScrollMetricsNotification) {
               final hk = _holdKey;
-              if (hk != null && DateTime.now().isBefore(_holdUntil)) {
+              // only re-align a built target, and not while a seek chain is still walking towards it (1.0.6)
+              if (hk != null && !_seeking && hk.currentContext != null && DateTime.now().isBefore(_holdUntil)) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _holdKey == hk) scrollToKey(hk, smooth: false);
+                  if (mounted && _holdKey == hk && !_seeking) scrollToKey(hk, smooth: false);
                 });
               }
               _trackSoon();
