@@ -227,6 +227,11 @@ class GuardChannel(private val activity: Activity) {
             debuggableFlag = debuggable,
             debuggerAttached = debugger,
             props = props,
+            packageName = activity.packageName ?: "",
+            filesDir = try { activity.filesDir?.path ?: "" } catch (_: Throwable) { "" },
+            sourceDir = activity.applicationInfo.sourceDir ?: "",
+            uidPackages = try { activity.packageManager.getPackagesForUid(android.os.Process.myUid())?.toList() } catch (_: Throwable) { null },
+            nameForUid = try { activity.packageManager.getNameForUid(android.os.Process.myUid()) } catch (_: Throwable) { null },
         )
         val apps = StrictDetect.Apps {
             val pm = activity.packageManager

@@ -100,3 +100,24 @@ when one is the cause), then try again:
 * **Emulator** and **running inside a virtual / clone container** (data-dir path heuristics).
 
 Developer options / USB debugging alone are **not** flagged (normal on Samsung / Tecno / Infinix / Xiaomi stock).
+
+## 1.0.9: clone apps (Parallel Space & co.) — block when running INSIDE one, not when merely installed
+
+Before 1.0.9 STRICT mode refused to open whenever Parallel Space, Dual Space / Multiple Accounts (Excelliance),
+cloneapp Dual Space, MoChat includer or com.wx.multy was *installed*. Those are now removed from the packed
+"installed = block" list (and from `<queries>`). Everything else in that list (Magisk/KernelSU/APatch, Xposed/LSPosed,
+MT Manager, APK Editor, Lucky Patcher, GameGuardian, APK extractors, Show Java, **App Cloner** (it rebuilds APKs),
+HappyMod, VPhoneGaga) still blocks when installed.
+
+`StrictDetect.cloneRuntime` blocks (sets `virtual`) when this process runs inside a clone host. Any one signal blocks:
+- `pkg-name`      Context package name is not `com.four.student` (expected name is a constant, not read from Context)
+- `datadir-path`  `ApplicationInfo.dataDir` is not exactly `/data/data/<pkg>`, `/data/user[_de]/<n>/<pkg>` or `/mnt/expand/<uuid>/user/<n>/<pkg>`
+- `filesdir-path` `getFilesDir()` is not `<one of those roots>/<pkg>/files`
+- `sourcedir`     `ApplicationInfo.sourceDir` is not `/data/app/[~~x/]<pkg>-<suffix>/*.apk` (or adoptable / asec)
+- `uid-pkgs` / `uid-name`  `getPackagesForUid(myUid)` lacks our package / `getNameForUid(myUid)` is not our package
+- `cmdline`       `/proc/self/cmdline` is not `<pkg>` or `<pkg>:<sub>`
+- `maps:*`        `/proc/self/maps` (now read in full, no 256 KB cut) maps a clone host (com.lbe.parallel, com.excelliance,
+                  com.ludashi, cloneapp, polestar, multiaccount, dualspace, VirtualApp / BlackBox / VMOS …, libva-native.so,
+                  libv++.so) or maps OUR files from inside another package's private folder or APK dir.
+Real Android users and profiles (Samsung Secure Folder / Dual Messenger, Xiaomi Second Space / Dual apps, Island,
+Shelter, Private Space) pass: `/data/user/<n>/<pkg>` with our own uid. Tests: `StrictDetectTest` (1.0.9 section).

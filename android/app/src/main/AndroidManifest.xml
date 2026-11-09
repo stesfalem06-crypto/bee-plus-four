@@ -146,17 +146,9 @@
         <package android:name="com.java.coder.showjava" />
         <package android:name="com.applisto.appcloner" />
         <package android:name="com.applisto.appcloner.premium" />
-        <package android:name="com.lbe.parallel.intl" />
-        <package android:name="com.lbe.parallel" />
-        <package android:name="com.parallel.space.lite" />
-        <package android:name="com.excelliance.multiaccounts" />
-        <package android:name="com.excelliance.kxqp" />
-        <package android:name="info.cloneapp.mochat.includer" />
-        <package android:name="com.cloneapp.parallelspace.dualspace" />
         <package android:name="com.happymod.apk" />
         <package android:name="com.happymod" />
         <package android:name="com.vphonegaga.titan" />
         <package android:name="com.vphone.launcher" />
-        <package android:name="com.wx.multy" />
     </queries>
 </manifest>

@@ -19,10 +19,10 @@ object StrictDetect {
 
     // Null-separated XOR'd package names (Base64). See tool notes in docs/anti_clone.md.
     private const val PKG_B64 =
-        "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"
+        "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"
 
     private const val LBL_B64 =
-        "DSMAETgNUhkCACRZVUcMIwAROA0CCBcXL1RCCiIBUj4VHAgEETUKIQVSPhUcCAQRNQouBRlzERYAFxs1CS4FGScbHQVDGQwoFB82EwcIERAuUF4NKBQfNlQVHAIGI1hRWwk8HR0kVBgIFRUKLgUCcxceBg0RNQ4/FAAyGB4MD1Q0QVFWRAgnFAIjDR8GBwknFAIjDVIEDBAGIhQVOgcZCCQQAD0RHhoWByMGAjwHFw0IKhEKIxsBDAc="
+        "DSMAETgNUhkCACRZVUcMIwAROA0CCBcXL1RCCiIBUj4VHAgEETUKIQVSPhUcCAQRNQouBRlzERYAFxs1CS4FGScbHQVDGQwoFB82EwcIERAuUF4NKBQfNlQVHAIGI1hRWwk8HR0kVBgIFRUKLgUCcxceBg0RNQgnFAIjDR8GBwknFAIjDVIEDBAGIhQVOgcZCCQQAD0RHhoWByMGAjwHFw0IKhEKIxsBDAc="
 
     /** Filesystem probes. */
     interface Fs {
@@ -53,6 +53,17 @@ object StrictDetect {
         val debuggerAttached: Boolean = false,
         /** System properties: ro.debuggable, ro.secure, … */
         val props: Map<String, String> = emptyMap(),
+        // 1.0.9 / 1.2.1 runtime clone-container signals (empty / null = not collected, check skipped)
+        /** Context.getPackageName() as the running process sees it. */
+        val packageName: String = "",
+        /** Context.getFilesDir().path */
+        val filesDir: String = "",
+        /** ApplicationInfo.sourceDir (path of our base.apk) */
+        val sourceDir: String = "",
+        /** PackageManager.getPackagesForUid(Process.myUid()); null = unknown */
+        val uidPackages: List<String>? = null,
+        /** PackageManager.getNameForUid(Process.myUid()); null = unknown */
+        val nameForUid: String? = null,
     )
 
     data class Hit(val kind: String, val detail: String)
@@ -97,10 +108,14 @@ object StrictDetect {
         // 1.0.6: one PackageManager pass per scan (root + risky-app checks used to query it three times)
         val once = apps.installed()
         val apps = Apps { once }
+        val maps = fs.readText("/proc/self/maps", MAPS_MAX) ?: ""
         val rootHits = root(fs, apps, build, reasons)
-        val hookHits = hook(fs, build, reasons)
+        val hookHits = hook(fs, build, reasons, maps)
         val emu = emulator(build, reasons)
-        val virt = virtualContainer(build, reasons)
+        // virtual = old data-dir rule OR the runtime "am I inside a clone app" rule (either one blocks)
+        val virtOld = virtualContainer(build, reasons)
+        val virtRun = cloneRuntime(fs, build, reasons, maps)
+        val virt = virtOld || virtRun
         val risky = riskyApps(apps, reasons)
         if (build.debuggableFlag) reasons.add("debuggable")
         if (build.debuggerAttached) reasons.add("debugger")
@@ -203,9 +218,9 @@ object StrictDetect {
     // 1.0.6: "gmain" / "gdbus" are plain GLib thread names (some vendor libraries start them); only Frida's own names
     private val THREAD_WORDS = listOf("gum-js", "frida", "pool-frida")
 
-    fun hook(fs: Fs, build: BuildBits, reasons: MutableList<String>): Boolean {
+    fun hook(fs: Fs, build: BuildBits, reasons: MutableList<String>, mapsText: String? = null): Boolean {
         var hit = false
-        val maps = fs.readText("/proc/self/maps")?.lowercase() ?: ""
+        val maps = (mapsText ?: fs.readText("/proc/self/maps", MAPS_MAX) ?: "").lowercase()
         for (w in MAP_WORDS) {
             if (maps.contains(w)) {
                 reasons.add("hook:maps:$w"); hit = true; break
@@ -289,6 +304,91 @@ object StrictDetect {
             reasons.add("virtual:datadir"); return true
         }
         return false
+    }
+
+    // ── clone app / virtual container at RUN time (1.0.9 / 1.2.1) ────────────
+    //
+    // Clone apps (Parallel Space, Dual Space, Multiple Accounts, VirtualApp-based hosts …) are no longer blocked
+    // just for being INSTALLED. Instead we block when THIS process is running inside one. Any one signal blocks.
+    // Real Android users / work profiles (Samsung Secure Folder + Dual Messenger, Xiaomi Second Space / Dual apps,
+    // Island, Shelter, Android 15 Private Space) are real users: /data/user/<n>/$APP_PKG with our own uid, allowed.
+
+    const val APP_PKG = "com.four.student"
+    private const val MAPS_MAX = 8_000_000
+
+    /** Paths / names that only appear in our process when a clone host loaded us. Matched on mapped file paths. */
+    internal val CLONER_MAP_MARKERS = listOf(
+        "com.lbe.parallel", "com.parallel.space", "parallelspace", "com.excelliance", "com.ludashi",
+        "com.cloneapp", "info.cloneapp", "com.wx.multy", "multiaccount", "multipleaccount", "com.polestar.",
+        "dualspace", "com.dual.space", "clonespace", "com.lody.virtual", "io.virtualapp", "io.va.exposed",
+        "com.vmos", "com.bly.dkplat", "com.qihoo.magic", "top.niunaijun", "/blackbox/", "com.vphone",
+        "/virtual/data/", "libva-native.so", "libva++.so", "libv++.so", "libvirtualapp",
+    )
+
+    private val DATA_ROOTS = "(?:/data/data|/data/user(?:_de)?/\\d+|/mnt/expand/[^/]+/user(?:_de)?/\\d+)"
+    private val DATA_DIR_RE = Regex("^$DATA_ROOTS/([^/]+)/?$")
+    private val FILES_DIR_RE = Regex("^$DATA_ROOTS/([^/]+)/files/?$")
+    private val PRIVATE_PATH_RE = Regex("^$DATA_ROOTS/([^/]+)/")
+    private val APK_DIR_RE = Regex("^(?:/data/app|/mnt/expand/[^/]+/app|/mnt/asec)/(?:~~[^/]+/)?([^/]+?)-[^/]+/[^/]+\\.apk$")
+
+    /** Path column of /proc/self/maps lines (6th field onwards), lowercase. */
+    internal fun mapPaths(maps: String): List<String> {
+        val out = ArrayList<String>()
+        for (line in maps.lineSequence()) {
+            val parts = line.trim().split(Regex("\\s+"), limit = 6)
+            if (parts.size == 6 && parts[5].startsWith("/")) out.add(parts[5].lowercase())
+        }
+        return out
+    }
+
+    /** Pure: data dir must be <data root>/<our package>. */
+    internal fun dataDirOk(dataDir: String, pkg: String): Boolean =
+        DATA_DIR_RE.find(dataDir)?.groupValues?.get(1) == pkg
+
+    internal fun filesDirOk(filesDir: String, pkg: String): Boolean =
+        FILES_DIR_RE.find(filesDir)?.groupValues?.get(1) == pkg
+
+    /** Pure: our APK must be the system-installed one, /data/app/[~~x/]<our package>-<suffix>/base.apk. */
+    internal fun sourceDirOk(sourceDir: String, pkg: String): Boolean =
+        APK_DIR_RE.find(sourceDir)?.groupValues?.get(1) == pkg
+
+    /** Pure: maps findings (cloner marker, or one of OUR files mapped from another app's private folder). */
+    internal fun mapsFindings(maps: String, pkg: String): List<String> {
+        val out = ArrayList<String>()
+        val me = pkg.lowercase()
+        for (p in mapPaths(maps)) {
+            val m = CLONER_MAP_MARKERS.firstOrNull { p.contains(it) }
+            if (m != null) { out.add("maps:$m"); break }
+            // our own apk / libs / data mapped from inside another package's private folder = we were copied in
+            val owner = PRIVATE_PATH_RE.find(p)?.groupValues?.get(1)
+            if (owner != null && owner != me && p.contains("/$me")) { out.add("maps:nested:$owner"); break }
+            val apkOwner = APK_DIR_RE.find(p)?.groupValues?.get(1)
+            if (apkOwner != null && apkOwner != me && p.contains("/$me")) { out.add("maps:nested-apk:$apkOwner"); break }
+        }
+        return out
+    }
+
+    /** Pure: process name from /proc/self/cmdline must be our package (or our package:subprocess). */
+    internal fun cmdlineOk(cmdline: String, pkg: String): Boolean {
+        val name = cmdline.substringBefore('\u0000').trim()
+        if (name.isEmpty() || name == "<pre-initialized>") return true // unknown, proves nothing
+        return name == pkg || name.startsWith("$pkg:")
+    }
+
+    fun cloneRuntime(fs: Fs, build: BuildBits, reasons: MutableList<String>, mapsText: String? = null): Boolean {
+        val pkg = APP_PKG
+        val hits = ArrayList<String>()
+        if (build.packageName.isNotEmpty() && build.packageName != pkg) hits.add("pkg-name")
+        if (build.dataDir.isNotEmpty() && !dataDirOk(build.dataDir, pkg)) hits.add("datadir-path")
+        if (build.filesDir.isNotEmpty() && !filesDirOk(build.filesDir, pkg)) hits.add("filesdir-path")
+        if (build.sourceDir.isNotEmpty() && !sourceDirOk(build.sourceDir, pkg)) hits.add("sourcedir")
+        build.uidPackages?.let { if (it.isNotEmpty() && pkg !in it) hits.add("uid-pkgs") }
+        build.nameForUid?.let { if (it.isNotEmpty() && it != pkg) hits.add("uid-name") }
+        val cmd = fs.readText("/proc/self/cmdline", 512)
+        if (cmd != null && !cmdlineOk(cmd, pkg)) hits.add("cmdline")
+        hits.addAll(mapsFindings(mapsText ?: fs.readText("/proc/self/maps", MAPS_MAX) ?: "", pkg))
+        for (h in hits) reasons.add("virtual:run:$h")
+        return hits.isNotEmpty()
     }
 
     // ── risky tooling apps ───────────────────────────────────────────────────
