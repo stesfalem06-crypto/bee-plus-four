@@ -9,6 +9,13 @@ import '../screens/settings.dart' show SettingsPage;
 
 const kScreenBottom = 116.0;
 
+/// copyright mark under the "4" logo on Home, and the notice under the developer name in Settings › About
+const kCopyrightMark = '© May 2026';
+const kCopyrightLine = '© May 2026 9 Multimedia and IT Solutions. All rights reserved.';
+const kCopyrightNotice =
+    'No part of this app, including its content, design, graphics and code, may be copied, reproduced, distributed, '
+    'modified, translated or shared in any form or by any means without the prior written permission of 9 Multimedia and IT Solutions.';
+
 /// Bottom space a screen keeps free: room for the floating nav bar, or just a small gap while the
 /// keyboard is open (the nav bar is hidden then and [KeyboardInset] already lifted the page).
 double screenBottom(BuildContext context, [double base = kScreenBottom]) =>
@@ -68,7 +75,9 @@ void revealAboveKeyboard(BuildContext context) {
 bool highDecorAnimations = false;
 
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.title, this.sub, this.onBack, this.actions = const [], this.tab = true, this.coachKey});
+  const TopBar({super.key, required this.title, this.sub, this.onBack, this.actions = const [], this.tab = true, this.coachKey, this.mark});
+  /// small line right under the title (Home: the copyright mark under the "4" logo)
+  final String? mark;
   /// set on exactly one mounted TopBar (Home) so the coach marks can spotlight the Settings avatar
   final GlobalKey? coachKey;
   final String title;
@@ -94,6 +103,7 @@ class TopBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Tx(title, style: ts(20, w900, p.ink, height: 1.15, spacing: -.2), ellipsis: true),
+                  if (mark != null) Tx(mark!, style: ts(10.5, w700, p.ink3, height: 1.2, spacing: .2), ellipsis: true),
                   if (sub != null) Tx(sub!, style: ts(12.5, w700, p.ink3, height: 1.15), ellipsis: true),
                 ],
               ),
