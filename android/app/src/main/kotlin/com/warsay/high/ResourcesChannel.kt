@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
  * Add-on resources (`com.warsay.high/resources`):
  *  - pickFolder          → SAF folder picker, persisted read permission; returns tree uri or null
  *  - hasFolder(uri)      → permission still held?
- *  - listFolder(uri)     → [{uri, name, size, head(bytes ≤ 64)}] for files (3 levels deep) whose first bytes are "4RES"
+ *  - listFolder(uri)     → [{uri, name, size, head(bytes ≤ 64)}] for files (8 levels deep, with their folder path) whose first bytes are "4RES"
  *  - importFile(uri, dest) → streaming copy into app-private storage (still encrypted)
  *  - setSecure(bool)     → FLAG_SECURE on/off (no screenshots / screen recording / recents preview). Dart reference-
  *                          counts the holders (resource viewers + Notes/Matric sections, lib/licensing/screenshot.dart)
@@ -68,7 +68,7 @@ class ResourcesChannel(private val activity: FlutterFragmentActivity) {
                         try {
                             val out = ArrayList<Map<String, Any?>>()
                             val root = DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u))
-                            walk(u, DocumentsContract.getDocumentId(root), 0, out)
+                            walk(u, DocumentsContract.getDocumentId(root), 0, out, null, rootName(root))
                             activity.runOnUiThread { result.success(out) }
                         } catch (e: Throwable) {
                             HighLog.e("listFolder failed", e)
@@ -144,7 +144,15 @@ class ResourcesChannel(private val activity: FlutterFragmentActivity) {
         }
     }
 
-    private fun walk(tree: Uri, docId: String, depth: Int, out: ArrayList<Map<String, Any?>>, apks: ArrayList<Map<String, Any?>>? = null) {
+    /** Display name of the chosen folder (start of each file's "dir", e.g. "Grade 9"). */
+    private fun rootName(doc: Uri): String = try {
+        activity.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) ?: "" else ""
+        } ?: ""
+    } catch (e: Throwable) { "" }
+
+    /** [dir] = folder path relative to the chosen folder, starting with its name ("Grade 9/Biology/Unit 1"). */
+    private fun walk(tree: Uri, docId: String, depth: Int, out: ArrayList<Map<String, Any?>>, apks: ArrayList<Map<String, Any?>>? = null, dir: String = "") {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
         val cols = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -159,7 +167,7 @@ class ResourcesChannel(private val activity: FlutterFragmentActivity) {
                 val mime = c.getString(2) ?: ""
                 val size = if (c.isNull(3)) 0L else c.getLong(3)
                 if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    if (depth < 3) walk(tree, id, depth + 1, out, apks)
+                    if (depth < 8) walk(tree, id, depth + 1, out, apks, if (dir.isEmpty()) name else "$dir/$name")
                     continue
                 }
                 if (apks != null && (name.endsWith(".apk", true) || mime == "application/vnd.android.package-archive")) {
@@ -179,7 +187,7 @@ class ResourcesChannel(private val activity: FlutterFragmentActivity) {
                     }
                 } catch (e: Throwable) { null } ?: continue
                 if (head.size < 25 || !(0 until 4).all { head[it] == MAGIC[it] }) continue
-                out.add(mapOf("uri" to docUri.toString(), "name" to name, "size" to size, "head" to head))
+                out.add(mapOf("uri" to docUri.toString(), "name" to name, "size" to size, "head" to head, "dir" to dir))
             }
         }
     }

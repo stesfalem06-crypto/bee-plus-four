@@ -118,7 +118,14 @@ void main() {
     await t.pumpAndSettle();
     HighNav.of(t.element(find.byType(PageShell).first)).push(const ResourcesPage());
     await t.pumpAndSettle();
-    expect(find.text('2 files'), findsOneWidget);
+    // folders: Grade 11 → Biology → Unit 1 → files
+    for (final f in ['g:11', 's:biology', 'u:1']) {
+      await t.ensureVisible(find.byKey(ValueKey('folder-$f')));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: find.byKey(ValueKey('folder-$f')), matching: find.byType(Text)).first);
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Grade 11 › Biology · 2 files'), findsOneWidget);
     final del = find.byKey(ValueKey('delete-${lib.entries.first.id}'));
     expect(find.descendant(of: find.byKey(ValueKey('delete-${lib.entries.first.id}')), matching: find.text('Delete')), findsOneWidget);
 
@@ -134,13 +141,13 @@ void main() {
     await t.tap(del);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('confirm-delete')));
-    for (var i = 0; i < 40 && find.text('1 file').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && find.text('Grade 11 › Biology · 1 file').evaluate().isEmpty; i++) {
       await t.pump(const Duration(milliseconds: 50));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     }
     await t.pumpAndSettle();
     expect(File(gone.path).existsSync(), isFalse);
-    expect(find.text('1 file'), findsOneWidget);
+    expect(find.text('Grade 11 › Biology · 1 file'), findsOneWidget);
     expect(find.text('Deleted'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
   });

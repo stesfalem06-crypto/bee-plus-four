@@ -14,20 +14,27 @@ import '../licensing/screenshot.dart';
 import 'gate.dart';
 
 class ResEntry {
-  ResEntry({required this.id, required this.path, required this.meta, this.thumb, required this.size});
+  ResEntry({required this.id, required this.path, required this.meta, this.thumb, required this.size, this.dir = ''});
   final String id, path;
+
+  /// Folder it was imported from, relative to the chosen folder and starting with its name
+  /// (`Grade 9/Biology/Unit 1`). Used to sort files that carry no grade/subject tags.
+  final String dir;
   final FourMeta meta;
   final Uint8List? thumb;
   final int size;
 
-  Map<String, Object?> toJson() => {'id': id, 'path': path, 'meta': meta.toJson(), 'size': size, if (thumb != null) 'thumb': base64.encode(thumb!)};
+  Map<String, Object?> toJson() => {'id': id, 'path': path, 'meta': meta.toJson(), 'size': size, if (dir.isNotEmpty) 'dir': dir, if (thumb != null) 'thumb': base64.encode(thumb!)};
   factory ResEntry.fromJson(Map<String, Object?> j) => ResEntry(
     id: j['id'] as String,
     path: j['path'] as String,
     meta: FourMeta.fromJson((j['meta'] as Map).cast<String, Object?>()),
     size: (j['size'] as num).toInt(),
     thumb: j['thumb'] == null ? null : base64.decode(j['thumb'] as String),
+    dir: j['dir'] as String? ?? '',
   );
+
+  ResEntry withDir(String d) => ResEntry(id: id, path: path, meta: meta, thumb: thumb, size: size, dir: d);
 
   /// Only files the user imported (copied into app storage) can be deleted; bundled asset items cannot.
   bool get deletable => !path.startsWith('asset:') && !path.startsWith('assets/');
@@ -209,7 +216,11 @@ class ResourceLibrary extends ChangeNotifier {
         final head = item['head'] as Uint8List;
         if (!FourFormat.hasMagic(head) || head.length < 24) continue;
         final id = head.sublist(8, 24).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+        final from = item['dir'] as String? ?? '';
         if (have.contains(id)) {
+          // already imported: remember the folder it sits in now (files imported before folders were tracked)
+          final i = entries.indexWhere((x) => x.id == id);
+          if (i >= 0 && from.isNotEmpty && entries[i].dir != from) entries = [...entries]..[i] = entries[i].withDir(from);
           skipped++;
           continue;
         }
@@ -227,7 +238,7 @@ class ResourceLibrary extends ChangeNotifier {
           if (mode != GateMode.locked) {
             final e = (await _entryFor(tmp, verify: true, rethrowErrors: true))!;
             await File(tmp).rename(dest);
-            entries = [...entries, ResEntry(id: e.id, path: dest, meta: e.meta, thumb: e.thumb, size: e.size)];
+            entries = [...entries, ResEntry(id: e.id, path: dest, meta: e.meta, thumb: e.thumb, size: e.size, dir: from)];
           } else {
             await File(tmp).rename(dest);
             lockedFiles++;

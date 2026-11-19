@@ -17,6 +17,7 @@ import 'library.dart';
 import 'native_video.dart' show fmtMs;
 import 'pdf_page.dart';
 import 'reels_page.dart';
+import 'res_tree.dart';
 import 'video_page.dart';
 import 'web_page.dart';
 
@@ -89,14 +90,34 @@ class ResourcesCard extends StatelessWidget implements Spaced {
 }
 
 class ResourcesPage extends StatefulWidget {
-  const ResourcesPage({super.key});
+  const ResourcesPage({super.key, this.path = const []});
+
+  /// Folder shown: [] = top (how-to + grades), then e.g. ['g:9'], ['g:9', 's:biology'], ['g:9', 's:biology', 'u:1'].
+  final List<String> path;
   @override
   State<ResourcesPage> createState() => _ResourcesPageState();
 }
 
 class _ResourcesPageState extends State<ResourcesPage> {
   final lib = ResourceLibrary.instance;
-  String? _subject;
+  ResNode<ResEntry>? _tree;
+  List<ResEntry>? _treeOf;
+
+  ResNode<ResEntry> get tree {
+    if (_tree == null || !identical(_treeOf, lib.entries)) {
+      _treeOf = lib.entries;
+      _tree = ResNode.build<ResEntry>(lib.entries, (e) => resSegments(e.meta, e.dir), title: (e) => e.meta.title);
+    }
+    return _tree!;
+  }
+
+  Future<void> _deleteFolder(ResNode<ResEntry> n) async {
+    final items = [for (final e in n.all) if (e.deletable) e];
+    if (items.isEmpty || !await confirmDelete(context, items.length, folder: resSegLabel(n.key))) return;
+    final c = await lib.removeMany(items);
+    if (!mounted) return;
+    toast(context, c == items.length ? 'Deleted $c file${c == 1 ? '' : 's'}' : 'Deleted $c of ${items.length} files');
+  }
   bool _selecting = false;
   final _sel = <String>{};
 
@@ -179,24 +200,29 @@ class _ResourcesPageState extends State<ResourcesPage> {
   @override
   Widget build(BuildContext context) {
     final p = Kit.of(context).p;
-    final subjects = {for (final e in lib.entries) e.meta.subject}.toList()..sort();
-    final shown = [
-      for (final e in lib.entries)
-        if (_subject == null || e.meta.subject == _subject) e,
-    ]..sort((a, b) => (a.meta.grade, a.meta.subject, a.meta.unit, a.meta.title).toString().compareTo((b.meta.grade, b.meta.subject, b.meta.unit, b.meta.title).toString()));
+    final root = widget.path.isEmpty;
+    final node = tree.at(widget.path);
+    final folders = node?.sortedKids ?? const <ResNode<ResEntry>>[];
+    final files = node?.files ?? const <ResEntry>[];
+    final n = node?.count ?? 0;
+    final count = '$n file${n == 1 ? '' : 's'}';
     return PageShell(
       top: TopBar(
-        title: 'Extra resources',
-        sub: lib.mode == GateMode.locked ? 'Unlock 4 to open these files' : '${lib.entries.length} file${lib.entries.length == 1 ? '' : 's'}',
+        title: root ? 'Extra resources' : resSegLabel(widget.path.last),
+        sub: lib.mode == GateMode.locked
+            ? 'Unlock 4 to open these files'
+            : widget.path.length > 1
+            ? '${[for (final s in widget.path.take(widget.path.length - 1)) resSegLabel(s)].join(' › ')} · $count'
+            : count,
         onBack: () => HighNav.of(context).back(),
         tab: false,
         actions: [
-          if (lib.entries.any((e) => e.deletable))
+          if (files.any((e) => e.deletable))
             CBtn(_selecting ? 'x' : 'check', label: _selecting ? 'Cancel' : 'Select', onTap: () => setState(() {
               _selecting = !_selecting;
               _sel.clear();
             })),
-          CBtn('search', label: lib.busy ? 'Refreshing…' : 'Refresh', onTap: lib.busy ? () {} : _refresh),
+          if (root) CBtn('search', label: lib.busy ? 'Refreshing…' : 'Refresh', onTap: lib.busy ? () {} : _refresh),
         ],
       ),
       body: ScreenList(
@@ -213,57 +239,56 @@ class _ResourcesPageState extends State<ResourcesPage> {
                 ],
               ),
             ),
+          if (root) ...[
           Panel(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                Text('How to add files', style: ts(14.5, w900, p.ink)),
-                Text('1. Copy the .4pdf / .4vid files to this phone (cable or SHAREit).\n2. Choose that folder once.\n3. Tap Refresh. Files are copied inside 4; you can then delete the originals.', style: ts(13, w700, p.ink2, height: 1.4)),
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(child: Btn(lib.folder == null ? 'Choose folder' : 'Change folder', kind: BtnKind.soft, onTap: _folder)),
-                    Expanded(child: Btn(lib.busy ? 'Refreshing…' : 'Refresh', onTap: lib.busy ? null : _refresh)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (lib.mode == GateMode.locked)
-            Panel(
-              tone: 'peach',
               padding: const EdgeInsets.all(14),
-              onTap: () => openUnlock(context),
-              child: Row(
-                spacing: 12,
-                children: [
-                  const _LockIcon(size: 34),
-                  Expanded(child: Text('${lib.lockedFiles} file${lib.lockedFiles == 1 ? '' : 's'} waiting. Only phones that unlocked 4 can open them. Tap to unlock.', style: ts(13.5, w800, p.ink))),
-                ],
-              ),
-            ),
-          if (subjects.length > 1)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  _Chip('All', on: _subject == null, onTap: () => setState(() => _subject = null)),
-                  for (final s in subjects) _Chip(_subjectLabel(s), on: _subject == s, onTap: () => setState(() => _subject = s)),
+                  Text('How to add files', style: ts(14.5, w900, p.ink)),
+                  Text('1. Copy the .4pdf / .4vid files to this phone (cable or SHAREit).\n2. Choose that folder once.\n3. Tap Refresh. Files are copied inside 4; you can then delete the originals.', style: ts(13, w700, p.ink2, height: 1.4)),
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(child: Btn(lib.folder == null ? 'Choose folder' : 'Change folder', kind: BtnKind.soft, onTap: _folder)),
+                      Expanded(child: Btn(lib.busy ? 'Refreshing…' : 'Refresh', onTap: lib.busy ? null : _refresh)),
+                    ],
+                  ),
                 ],
               ),
             ),
-          if (lib.loaded && shown.isEmpty && lib.mode != GateMode.locked)
+            if (lib.mode == GateMode.locked)
+              Panel(
+                tone: 'peach',
+                padding: const EdgeInsets.all(14),
+                onTap: () => openUnlock(context),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    const _LockIcon(size: 34),
+                    Expanded(child: Text('${lib.lockedFiles} file${lib.lockedFiles == 1 ? '' : 's'} waiting. Only phones that unlocked 4 can open them. Tap to unlock.', style: ts(13.5, w800, p.ink))),
+                  ],
+                ),
+              ),
+          ],
+          if (lib.loaded && n == 0 && lib.mode != GateMode.locked)
             Padding(
               padding: const EdgeInsets.all(24),
               child: Text('No resources yet.', textAlign: TextAlign.center, style: ts(14, w800, p.ink3)),
             ),
-          for (final e in shown)
+          for (final f in folders)
+            ResFolderTile(
+              key: ValueKey('folder-${f.key}'),
+              seg: f.key,
+              count: f.count,
+              onTap: () => HighNav.of(context).push(ResourcesPage(path: [...widget.path, f.key])),
+              onDelete: f.all.any((e) => e.deletable) ? () => _deleteFolder(f) : null,
+            ),
+          for (final e in files)
             ResourceTile(
               entry: e,
-              scope: shown,
+              scope: files,
               selecting: _selecting,
               selected: _sel.contains(e.id),
               onSelect: () => _toggle(e),
@@ -276,19 +301,90 @@ class _ResourcesPageState extends State<ResourcesPage> {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip(this.label, {required this.on, required this.onTap});
-  final String label;
-  final bool on;
+/// Label of one folder level: `g:9` → "Grade 9", `s:biology` → "Biology", `u:3` → "Unit 3", `c:<name>` → name.
+String resSegLabel(String seg) {
+  final v = seg.length > 2 ? seg.substring(2) : '';
+  return switch (seg.isEmpty ? '' : seg[0]) {
+    'g' => 'Grade $v',
+    's' => _subjectLabel(v),
+    'u' => 'Unit $v',
+    _ => v,
+  };
+}
+
+/// A grade / subject / unit folder: icon, name, file count, labelled red Delete (asks first), arrow.
+class ResFolderTile extends StatelessWidget {
+  const ResFolderTile({super.key, required this.seg, required this.count, required this.onTap, this.onDelete});
+  final String seg;
+  final int count;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
+
+  static const _icons = {
+    'biology': 'leaf', 'chemistry': 'flask', 'physics': 'atom', 'mathematics': 'math', 'geography': 'globe', 'history': 'landmark',
+    'english': 'chat', 'agriculture': 'sprout', 'ict': 'monitor', 'business_economics': 'chart', 'civics': 'flag', 'tigrinya': 'pen',
+  };
+  static const _tones = ['sage', 'butter', 'blue', 'mint', 'lilac', 'peach', 'rose'];
+
   @override
   Widget build(BuildContext context) {
-    final p = Kit.of(context).p;
-    return GestureDetector(
+    final k = Kit.of(context), p = k.p;
+    final kind = seg.isEmpty ? '' : seg[0], v = seg.length > 2 ? seg.substring(2) : '';
+    final tone = k.tone(_tones[(kind == 'g' ? (int.tryParse(v) ?? 0) : v.codeUnits.fold<int>(0, (a, b) => a + b)) % _tones.length]);
+    final icon = switch (kind) { 'g' => 'student', 's' => _icons[v] ?? 'book', _ => 'list' };
+    // grade / unit number in the badge ("9", "1"); subjects show their icon
+    final badge = kind == 'g' ? v : (kind == 'u' || kind == 'c' ? RegExp(r'\d+').firstMatch(v)?.group(0)?.replaceFirst(RegExp(r'^0+(?=\d)'), '') : null);
+    return Panel(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(10),
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: on ? p.coral : p.surface2, borderRadius: BorderRadius.circular(99)),
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Text(label, style: ts(13, w800, on ? p.onCoral : p.ink2))),
+      label: resSegLabel(seg),
+      child: Row(
+        spacing: 12,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: tone.tile, borderRadius: BorderRadius.circular(14)),
+            child: Center(child: badge != null ? Text(badge, style: ts(20, w900, tone.deep)) : Ic(icon, size: 24, color: tone.deep)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(resSegLabel(seg), maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(15, w900, p.ink)),
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: Text('$count file${count == 1 ? '' : 's'}', style: ts(12.5, w700, p.ink2))),
+                    if (onDelete != null)
+                      Semantics(
+                        button: true,
+                        label: 'Delete',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          key: ValueKey('delete-folder-$seg'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onDelete,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 40, minWidth: 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: const Color(0x1AD32F2F), borderRadius: BorderRadius.circular(12), border: Border.all(color: kDeleteRed, width: 1.5)),
+                            child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                              Ic('trash', size: 16, color: kDeleteRed),
+                              Text('Delete', style: ts(12.5, w900, kDeleteRed)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Ic('right', size: 20, color: p.ink3),
+        ],
       ),
     );
   }
@@ -445,7 +541,7 @@ Future<T?> _box<T>(BuildContext context, Widget Function(BuildContext c, Palette
 );
 
 /// Plain-English confirm. Returns true only when the user taps Delete.
-Future<bool> confirmDelete(BuildContext context, int count, {String? name}) async =>
+Future<bool> confirmDelete(BuildContext context, int count, {String? name, String? folder}) async =>
     await _box<bool>(
       context,
       (c, p) => Column(
@@ -453,7 +549,7 @@ Future<bool> confirmDelete(BuildContext context, int count, {String? name}) asyn
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          Text(count == 1 ? 'Delete this file?' : 'Delete these $count files?', style: ts(17, w900, p.ink)),
+          Text(folder != null ? 'Delete all $count file${count == 1 ? '' : 's'} in $folder?' : (count == 1 ? 'Delete this file?' : 'Delete these $count files?'), style: ts(17, w900, p.ink)),
           if (count == 1 && name != null && name.isNotEmpty) Text(name, key: const ValueKey('confirm-delete-name'), maxLines: 3, overflow: TextOverflow.ellipsis, style: ts(14.5, w700, p.ink2)),
           Text('You can add it again later.', style: ts(13, w700, p.ink3)),
           Row(
