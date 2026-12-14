@@ -323,6 +323,10 @@ object StrictDetect {
         "dualspace", "com.dual.space", "clonespace", "com.lody.virtual", "io.virtualapp", "io.va.exposed",
         "com.vmos", "com.bly.dkplat", "com.qihoo.magic", "top.niunaijun", "/blackbox/", "com.vphone",
         "/virtual/data/", "libva-native.so", "libva++.so", "libv++.so", "libvirtualapp",
+        // 2.0: more dual-space / plugin-host cloners
+        "com.ludashi.dualspace", "com.dualspace", "com.multiple.accounts", "com.lbe.doubleagent", "com.droidplugin",
+        "com.morgoo.droidplugin", "/droidplugin/", "com.excean", "com.jiubang.commerce", "com.applisto.appcloner",
+        "com.trendmicro.dualspace", "com.clone.android", "com.parallel.dual", "libdualspace", "libsandhook", "libepic",
     )
 
     private val DATA_ROOTS = "(?:/data/data|/data/user(?:_de)?/\\d+|/mnt/expand/[^/]+/user(?:_de)?/\\d+)"

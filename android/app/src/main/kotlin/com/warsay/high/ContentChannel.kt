@@ -36,7 +36,8 @@ class ContentChannel(private val context: Context) {
             try {
                 when (call.method) {
                     "init" -> {
-                        val k = GuardChannel.contentKey(call.argument<ByteArray>("s") ?: ByteArray(0))
+                        // 2.0: libfourguard must confirm the APK is signed with the Four key, else no key (re-signed copies stay sealed)
+                        val k = if (FourGuard.signatureOk(context)) GuardChannel.contentKey(call.argument<ByteArray>("s") ?: ByteArray(0)) else null
                         if (k != null) key = SecretKeySpec(k, "AES")
                         k?.fill(0)
                         result.success(key != null)

@@ -258,16 +258,20 @@ class GuardChannel(private val activity: Activity) {
             out
         }
         val r = StrictDetect.scan(StrictDetect.RealFs(), apps, build)
+        // 2.0: second opinion from libfourguard (native /proc/self/maps scan + native signing-cert check)
+        val nHook = FourGuard.hooked()
+        val nSigBad = !FourGuard.signatureOk(activity)
+        val reasons = r.reasons + listOfNotNull(if (nHook) "hook:native" else null, if (nSigBad) "signer:native" else null)
         return mapOf(
             "debuggable" to r.debuggable,
             "debugger" to r.debugger,
-            "hook" to r.hook,
+            "hook" to (r.hook || nHook),
             "rooted" to r.rooted,
             "emulator" to r.emulator,
             "virtual" to r.virtual,
-            "blocked" to r.blocked,
+            "blocked" to (r.blocked || nHook || nSigBad),
             "installer" to installer(),
-            "reasons" to r.reasons,
+            "reasons" to reasons,
             "riskyApps" to r.riskyApps.map { mapOf("pkg" to it.first, "label" to it.second) },
         )
     }

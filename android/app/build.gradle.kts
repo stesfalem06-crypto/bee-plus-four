@@ -29,6 +29,16 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 2.0: libfourguard.so for every ABI the APK ships
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+
+    // 2.0: native signing-certificate / hook guard (src/main/cpp/fourguard.cpp)
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     packaging {
@@ -66,6 +76,8 @@ android {
             // Dart code: build with --obfuscate --split-debug-info=<dir> (see docs/app_updates.md).
             isDebuggable = false
             isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
