@@ -49,18 +49,18 @@ void main() {
     }
   }
 
-  testWidgets('Flat is on by default and stored with the profile', (t) async {
+  testWidgets('2.0: 3D depth is the default; Flat is the new flat2 switch', (t) async {
     final s = await open(t);
-    expect(s.flat, isTrue);
-    expect(Perf.flat, isTrue);
-    expect(s.toJson()['flat'], isTrue);
-    // the old Smooth/Full switch is not carried over: flat is the default for everyone
-    s.fromJson({...s.toJson(), 'lite': false});
-    expect(Perf.flat, isTrue);
-    s.fromJson({...s.toJson(), 'flat': false});
+    expect(s.flat, isFalse);
     expect(Perf.flat, isFalse);
+    expect(s.toJson()['flat2'], isFalse);
+    // the 1.x 'flat' switch is not carried over: depth is the 2.0 default for everyone
     s.fromJson({...s.toJson(), 'flat': true});
+    expect(Perf.flat, isFalse);
+    s.fromJson({...s.toJson(), 'flat2': true});
     expect(Perf.flat, isTrue);
+    s.fromJson({...s.toJson(), 'flat2': false});
+    expect(Perf.flat, isFalse);
   });
 
   testWidgets('notes unit page scrolls, jumps and tracks progress', (t) async {

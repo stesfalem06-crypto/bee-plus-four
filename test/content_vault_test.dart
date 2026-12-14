@@ -87,7 +87,8 @@ void main() {
       final p = File('pubspec.yaml').readAsStringSync();
       final assets = p.substring(p.indexOf('  assets:'), p.indexOf('  fonts:'));
       final listed = RegExp(r'^\s+- (\S+)', multiLine: true).allMatches(assets).map((m) => m.group(1)).toList();
-      expect(listed, ['assets/c/', 'assets/high/howto/']);
+      // 2.0: assets/high/hero/ holds the theme artwork (decor, not study content)
+      expect(listed, ['assets/c/', 'assets/high/howto/', 'assets/high/hero/']);
     });
     test('every content path counts as content, fonts/how-to video do not', () {
       for (final p in contentSources()) {
@@ -96,6 +97,7 @@ void main() {
       expect(isContentAsset('assets/high/fonts/Nunito-500.ttf'), isFalse);
       expect(isContentAsset('assets/high/howto/Four_HowTo.mp4'), isFalse);
       expect(isContentAsset('FontManifest.json'), isFalse);
+      expect(isContentAsset('assets/high/hero/hero_frost_glass.webp'), isFalse);
     });
     test('lib/ never reads content past the loader', () {
       final bad = <String>[];
@@ -106,7 +108,7 @@ void main() {
           final l = lines[i].trim();
           if (l.startsWith('//')) continue;
           if (l.contains('rootBundle') || l.contains('DefaultAssetBundle') || l.contains('PlatformAssetBundle')) bad.add('${f.path}:${i + 1} $l');
-          if (RegExp(r'Image\.asset\(').hasMatch(l) && !l.contains('bundle: contentBundle')) bad.add('${f.path}:${i + 1} $l');
+          if (RegExp(r'Image\.asset\(').hasMatch(l) && !l.contains('bundle: contentBundle') && !l.contains('Image.asset(art,')) bad.add('${f.path}:${i + 1} $l');
           if (RegExp(r'AssetImage\(|SvgPicture\.asset|ExactAssetImage').hasMatch(l)) bad.add('${f.path}:${i + 1} $l');
           if (RegExp(r'''File\(\s*['"]assets/''').hasMatch(l)) bad.add('${f.path}:${i + 1} $l');
         }

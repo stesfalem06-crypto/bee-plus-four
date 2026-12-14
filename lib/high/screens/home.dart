@@ -167,30 +167,34 @@ class _Hero extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
         child: SizedBox(
-          height: 196,
+          width: double.infinity,
           child: Stack(
-            fit: StackFit.expand,
             children: [
               if (playful) ...[
-                DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.heroA!, p.heroB!]))),
+                Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.heroA!, p.heroB!])))),
                 Positioned(right: -30, top: -40, child: _Blob(size: 170, color: withA(white, .16))),
                 Positioned(right: 40, bottom: -50, child: _Blob(size: 120, color: withA(const Color(0xFF16161E), .16))),
                 Positioned(right: 22, top: 26, child: Text('4', style: ts(92, w900, withA(white, .9), height: 1))),
               ] else
-                Image.asset(art, fit: BoxFit.cover, alignment: Alignment.centerRight, cacheWidth: 900, filterQuality: FilterQuality.medium),
+                Positioned.fill(child: Image.asset(art, fit: BoxFit.cover, alignment: Alignment.centerRight, cacheWidth: 900, filterQuality: FilterQuality.medium)),
               if (!playful)
                 // colour block for the words: themed tint fading into the artwork
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [withA(a, .94), withA(a, .78), withA(a, 0)],
-                      stops: const [0, .45, .8],
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [withA(a, .94), withA(a, .78), withA(a, 0)],
+                        stops: const [0, .45, .8],
+                      ),
                     ),
                   ),
                 ),
               // specular rim: glass / clay highlight along the top edge
               Positioned(left: 0, right: 0, top: 0, height: 2, child: ColoredBox(color: withA(white, p.dark ? .12 : .55))),
-              Padding(padding: const EdgeInsets.fromLTRB(18, 16, 110, 14), child: Align(alignment: Alignment.centerLeft, child: words)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 196),
+                child: Padding(padding: EdgeInsets.fromLTRB(18, 16, MediaQuery.sizeOf(context).width < 380 ? 64 : 110, 14), child: Align(alignment: Alignment.centerLeft, child: words)),
+              ),
             ],
           ),
         ),

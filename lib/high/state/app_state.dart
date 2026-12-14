@@ -352,7 +352,7 @@ class HighState extends ChangeNotifier {
     // 2.0: depth (clay) is the default; only the NEW 'flat2' switch turns Flat on (the old 'flat' is not carried over)
     flat = o['flat2'] == true;
     Perf.flat = flat;
-    skin = Palette.skinIds.contains(o['skin2']) ? o['skin2'] as String : 'frost';
+    skin = Palette.skinIds.contains(o['skin2']) ? o['skin2'] as String : (theme == 'dark' ? 'forest' : 'frost');
     lang = (o['lang'] as String?) == 'en' ? 'en' : 'ti';
     cat = (o['cat'] as String?) ?? 'matric';
     answers = Map<String, dynamic>.from(o['answers'] as Map? ?? {});
@@ -431,6 +431,8 @@ class HighState extends ChangeNotifier {
 
   void setTheme(String? t) {
     theme = t;
+    if (t == 'dark') skin = 'forest';
+    if (t == 'light' && skin == 'forest') skin = 'frost';
     changed();
   }
 
