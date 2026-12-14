@@ -37,6 +37,8 @@ flutter:
     # Never add assets/high/<content> folders here again (that would put the plain files back into the APK).
     - assets/c/
     - assets/high/howto/
+    # 2.0 theme hero artworks (small webp, ~77 KB total; not study content)
+    - assets/high/hero/
   fonts:
     - family: HighNunito
       fonts:
