@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'theme_picker.dart';
 import '../media/media.dart' show CreditsPage, MediaLib;
 import '../widgets/kit.dart';
 import '../widgets/page.dart';
@@ -98,14 +99,13 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SectionLabel('Appearance'),
           Panel(
-            padding: const EdgeInsets.all(12),
-            child: Seg(
-              current: cur,
-              items: [
-                for (final t in const ['light', 'dark', 'auto'])
-                  (id: t, label: t[0].toUpperCase() + t.substring(1), icon: t == 'light' ? 'sun' : t == 'dark' ? 'moon' : 'sparkle', count: null, tone: 'sage', enabled: true),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            onTap: () => openThemePicker(context),
+            child: Row(
+              children: [
+                Expanded(child: Text('Theme: ' + (Palette.skinNames[s.skin] ?? 'Frost Glass'), style: ts(14, w900, p.ink))),
+                Text('Change ›', style: ts(13, w900, p.coral)),
               ],
-              onPick: (t) => s.setTheme(t == 'auto' ? null : t),
             ),
           ),
           const SectionLabel('Look'),
@@ -118,15 +118,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 Seg(
                   current: s.flat ? 'flat' : 'clay',
                   items: const [
+                    (id: 'clay', label: '3D depth', icon: 'sparkle', count: null, tone: 'sage', enabled: true),
                     (id: 'flat', label: 'Flat', icon: 'flame', count: null, tone: 'sage', enabled: true),
-                    (id: 'clay', label: 'Clay', icon: 'sparkle', count: null, tone: 'sage', enabled: true),
                   ],
                   onPick: (v) => s.setFlat(v == 'flat'),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
-                    s.flat ? 'Flat soft colours, no shadows: fast and smooth on any phone.' : 'Soft clay shadows. Looks puffier, but slower on older phones.',
+                    s.flat ? 'Flat soft colours, no shadows: for very old phones.' : '3D depth (default): sculpted cards and shadows in your theme colours.',
                     style: ts(12.5, w700, p.ink3),
                   ),
                 ),

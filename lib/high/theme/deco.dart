@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'clay.dart';
 import 'tokens.dart';
 
-const _defD = Color(0xFF9C7A5B); // var(--deep, #9C7A5B)
+// 2.0: card shadow colour comes from the skin (Palette.cardDeep)
 const _w = Color(0xFFFFFFFF), _k = Color(0xFF000000);
 Color _wa(double a) => withA(_w, a);
 Color _ka(double a) => withA(_k, a);
@@ -44,11 +44,11 @@ class Deco {
 
   ClayDecoration card({double radius = R.lg, bool lite = false}) => ClayDecoration(
         radius: _r(radius),
-        fills: puffyFill(p.surface, _defD),
-        shadows: lite ? litePuffyShadows(_defD) : puffyShadows(_defD),
+        fills: puffyFill(p.surface, p.cardDeep),
+        shadows: lite ? litePuffyShadows(p.cardDeep) : puffyShadows(p.cardDeep),
       );
   ClayDecoration cardPressed({double radius = R.lg}) =>
-      ClayDecoration(radius: _r(radius), fills: puffyFill(p.surface, _defD), shadows: puffyPressedShadows(_defD));
+      ClayDecoration(radius: _r(radius), fills: puffyFill(p.surface, p.cardDeep), shadows: puffyPressedShadows(p.cardDeep));
   ClayDecoration tile(Tone t, {double radius = R.lg}) => ClayDecoration(radius: _r(radius), fills: puffyFill(t.tile, t.deep), shadows: puffyShadows(t.deep));
   ClayDecoration tilePressed(Tone t, {double radius = R.lg}) =>
       ClayDecoration(radius: _r(radius), fills: puffyFill(t.tile, t.deep), shadows: puffyPressedShadows(t.deep));
@@ -70,7 +70,23 @@ class Deco {
   /// .banner: linear-gradient(135deg, tile, color-mix(tile 70%, other))
   List<Fill> bannerFill(Tone t, Tone other) => [AngleFill(135, [t.tile, mix(t.tile, .7, other.tile)], const [0, 1])];
 
-  ClayDecoration nav() => ClayDecoration(radius: _r(28), fills: puffyFill(p.surface, _defD), shadows: [...puffyShadows(_defD), Shadow3(0, -6, 20, -12, p.sh(.2))]);
+  ClayDecoration nav() {
+    final dock = p.dock;
+    if (dock == null) {
+      return ClayDecoration(radius: _r(28), fills: puffyFill(p.surface, p.cardDeep), shadows: [...puffyShadows(p.cardDeep), Shadow3(0, -6, 20, -12, p.sh(.2))]);
+    }
+    // 2.0 sculpted dock: chunky coloured slab, bright top rim, deep drop shadow
+    return ClayDecoration(
+      radius: _r(30),
+      fills: [LinearFill.vertical([mix(dock, .78, white), dock, mix(dock, .82, black)], const [0, .45, 1])],
+      shadows: [
+        Shadow3(0, 18, 26, -12, withA(mix(dock, .5, black), .55)),
+        Shadow3(0, 6, 0, 0, mix(dock, .6, black)),
+        Shadow3.inset(0, 2, 2, 0, withA(white, .28)),
+        Shadow3.inset(0, -3, 6, 0, withA(black, .25)),
+      ],
+    );
+  }
 
   // ---------------------------------------------------------------- buttons (.btn.coral / .tone / .soft / [disabled])
   ClayDecoration btnCoral({double radius = R.pill}) => ClayDecoration(
@@ -178,12 +194,12 @@ class Deco {
   // ---------------------------------------------------------------- bottom nav keys
   ClayDecoration navKey() => ClayDecoration(
     radius: _r(18),
-    fills: [LinearFill.vertical([mix(p.surface, .45, p.lift), p.surface], const [0, 1])],
+    fills: [LinearFill.vertical([mix(p.dockKey ?? p.surface, .45, p.lift), p.dockKey ?? p.surface], const [0, 1])],
     shadows: [Shadow3(0, 4, 0, 0, p.edgeN), Shadow3(0, 8, 10, -8, p.sh(.35)), Shadow3.inset(0, 2, 1, 0, p.hi)],
   );
   ClayDecoration navKeyOn() => ClayDecoration(
     radius: _r(18),
-    fills: [LinearFill.vertical([p.sage.tile, p.sage.tile], const [0, 1])],
+    fills: [LinearFill.vertical([p.dockKeyOn ?? p.sage.tile, p.dockKeyOn ?? p.sage.tile], const [0, 1])],
     shadows: [
       Shadow3(0, 0, 0, 0, withA(p.edgeN, 0)),
       Shadow3(0, 0, 0, -8, p.sh(0)),
@@ -206,7 +222,7 @@ class Deco {
 
   /// .thumb / .qnum / .mring: raised tone knob
   ClayDecoration knob(Tone? t, {double radius = 15}) {
-    final tile = t?.tile ?? p.surface, deep = t?.deep ?? _defD;
+    final tile = t?.tile ?? p.surface, deep = t?.deep ?? p.cardDeep;
     final edge = t == null ? mix(const Color(0xFFD9C3A8), .55, const Color(0xFF8C6A4C)) : t.edge(dk);
     return ClayDecoration(
       radius: _r(radius),
@@ -380,7 +396,7 @@ class Deco {
   /// .msg.bot (puffy card, 8px bottom-left corner)
   ClayDecoration msgBot({Tone? t}) => ClayDecoration(
     radius: const BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomRight: Radius.circular(22), bottomLeft: Radius.circular(8)),
-    fills: puffyFill(t?.tile ?? p.surface, t?.deep ?? _defD),
-    shadows: puffyShadows(t?.deep ?? _defD),
+    fills: puffyFill(t?.tile ?? p.surface, t?.deep ?? p.cardDeep),
+    shadows: puffyShadows(t?.deep ?? p.cardDeep),
   );
 }

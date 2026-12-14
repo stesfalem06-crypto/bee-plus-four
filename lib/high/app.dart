@@ -87,7 +87,13 @@ class _HighScreenState extends State<HighScreen> {
             textDirection: TextDirection.ltr,
             child: DefaultTextStyle(
               style: ts(15, w600, p.ink),
-              child: ColoredBox(color: p.bg, child: SafeArea(top: true, bottom: false, child: BigScreen(child: HighShell(initialTab: widget.initialTab)))),
+              // 2.0: Frost Glass paints a luminous gradient canvas; the other skins a solid page colour
+              child: DecoratedBox(
+                decoration: p.canvas == null
+                    ? BoxDecoration(color: p.bg)
+                    : BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: p.canvas!)),
+                child: SafeArea(top: true, bottom: false, child: BigScreen(child: HighShell(initialTab: widget.initialTab))),
+              ),
             ),
           );
         },

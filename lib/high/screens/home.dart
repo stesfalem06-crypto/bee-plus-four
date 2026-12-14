@@ -8,6 +8,7 @@ import '../media/game_ui.dart' show GameCard;
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/clay.dart';
+import 'theme_picker.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/equal_row.dart';
@@ -62,6 +63,7 @@ class HomePage extends StatelessWidget {
         children: Stagger.wrap([
           const UpdateCard(),
           _Hero(name: name, sub: sub),
+          const _AwetBar(),
           const _Grades(),
           _Keyed(CoachKeys.quotes, QuoteOfDayCard()),
           _Keyed(CoachKeys.studyCoach, StudyCoachCard()),
@@ -123,67 +125,128 @@ class CountUp extends StatelessWidget {
 class _Hero extends StatelessWidget {
   const _Hero({required this.name, required this.sub});
   final String name, sub;
+
+  // 2.0: a colour-blocked 3D hero per skin (artwork card + tinted panel for the words), Theme button inside
   @override
   Widget build(BuildContext context) {
     final k = Kit.of(context), p = k.p;
-    return Padding(
-      padding: const EdgeInsets.only(top: 0),
-      child: DecoratedBox(
-        decoration: k.d.tileWith(p.peach, k.d.heroFill()),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(R.lg),
+    final ink = p.heroInk ?? p.ink;
+    final a = p.heroA ?? p.peach.tile;
+    final art = p.heroArt;
+    final playful = art == null;
+    Widget pill(String label, VoidCallback onTap, {bool solid = false}) => Press(
+      onTap: onTap,
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: solid ? p.coral : withA(white, playful || p.dark || p.skin == 'botanical' ? .18 : .7),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: withA(solid ? p.coralEdge : white, solid ? 1 : .55), width: 1),
+          boxShadow: [BoxShadow(color: withA(black, .14), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Text(label, style: ts(12.5, w900, solid ? p.onCoral : ink)),
+      ),
+    );
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tx('${greeting()}, $name!', style: ts(21, w900, ink, height: 1.2, spacing: -.2)),
+        const SizedBox(height: 5),
+        Tx(sub, style: ts(13, w700, withA(ink, .82), height: 1.4)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          pill('Theme', () => openThemePicker(context)),
+          pill('Ask Awet', () => Routes.tutor(context), solid: true),
+        ]),
+      ],
+    );
+    return DecoratedBox(
+      decoration: k.d.tileWith(p.peach, [LinearFill.vertical([a, a], const [0, 1])], radius: 26),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: SizedBox(
+          height: 196,
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 150),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 10, 16, 0),
-                  child: EqualHeightRow(
-                    children: [
-                      SizedBox(
-                        width: 126,
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          // inline <svg> in a div: the line box adds the font descent (16px Nunito: 5.65) under it
-                          child: SizedBox(
-                            width: 126,
-                            height: 136 + kSvgDescent - 2,
-                            child: OverflowBox(
-                              alignment: Alignment.topLeft,
-                              minWidth: 136,
-                              maxWidth: 136,
-                              minHeight: 136,
-                              maxHeight: 136,
-                              child: Transform.translate(offset: const Offset(-4, 0), child: Art('student', palette: p, width: 136, height: 136)),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 6),
-                                Tx('${greeting()}, $name!', style: ts(20, w900, p.ink, height: 1.2, spacing: -.2)),
-                                const SizedBox(height: 4),
-                                Tx(sub, style: ts(13.5, w700, p.ink2, height: 1.4)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+              if (playful) ...[
+                DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.heroA!, p.heroB!]))),
+                Positioned(right: -30, top: -40, child: _Blob(size: 170, color: withA(white, .16))),
+                Positioned(right: 40, bottom: -50, child: _Blob(size: 120, color: withA(const Color(0xFF16161E), .16))),
+                Positioned(right: 22, top: 26, child: Text('4', style: ts(92, w900, withA(white, .9), height: 1))),
+              ] else
+                Image.asset(art, fit: BoxFit.cover, alignment: Alignment.centerRight, cacheWidth: 900, filterQuality: FilterQuality.medium),
+              if (!playful)
+                // colour block for the words: themed tint fading into the artwork
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [withA(a, .94), withA(a, .78), withA(a, 0)],
+                      stops: const [0, .45, .8],
+                    ),
                   ),
                 ),
-              ),
-              Positioned(left: 0, right: 0, bottom: 0, height: 12, child: IgnorePointer(child: ColoredBox(color: withA(p.peach.mid, .35)))),
+              // specular rim: glass / clay highlight along the top edge
+              Positioned(left: 0, right: 0, top: 0, height: 2, child: ColoredBox(color: withA(white, p.dark ? .12 : .55))),
+              Padding(padding: const EdgeInsets.fromLTRB(18, 16, 110, 14), child: Align(alignment: Alignment.centerLeft, child: words)),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Blob extends StatelessWidget {
+  const _Blob({required this.size, required this.color});
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+}
+
+/// 2.0: Awet quick-ask bar (frosted / clay pill under the hero) — opens the Tutor.
+class _AwetBar extends StatelessWidget implements Spaced {
+  const _AwetBar();
+  @override
+  EdgeInsets get blockMargin => const EdgeInsets.only(top: 14, bottom: 2);
+  @override
+  Widget build(BuildContext context) {
+    final k = Kit.of(context), p = k.p;
+    return Press(
+      onTap: () => Routes.tutor(context),
+      label: 'Ask Awet',
+      deco: k.d.card(radius: 22),
+      pressedDeco: k.d.cardPressed(radius: 22),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          spacing: 10,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.coral2, p.coral]),
+                boxShadow: [BoxShadow(color: withA(p.coralEdge, .45), blurRadius: 8, offset: const Offset(0, 3))],
+              ),
+              child: Text('A', style: ts(16, w900, p.onCoral)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ask Awet anything…', style: ts(14.5, w900, p.ink)),
+                  Text('e.g. solve x² − 5x + 6 = 0  ·  v = u + at', style: ts(12, w700, p.ink3)),
+                ],
+              ),
+            ),
+            Ic('send', size: 20, color: p.coral),
+          ],
         ),
       ),
     );

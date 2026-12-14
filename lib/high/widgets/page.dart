@@ -1,4 +1,5 @@
 // Page scaffold. Lists build only visible rows so low-end phones stay smooth.
+import '../screens/theme_picker.dart' show openThemePicker;
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
@@ -109,7 +110,7 @@ class TopBar extends StatelessWidget {
               ),
             ),
             ...actions,
-            CBtn(p.dark ? 'sun' : 'moon', onTap: k.s.toggleTheme, label: 'Toggle dark mode'),
+            CBtn('sparkle', onTap: () => openThemePicker(context), label: 'Theme'),
             if (tab) KeyedSubtree(key: coachKey, child: Avatar(onTap: () => HighNav.of(context).push(const SettingsPage()))),
           ],
         ),

@@ -16,7 +16,7 @@ class Perf {
   Perf._();
 
   /// flat look (default). Settings > Look > Clay turns it off.
-  static bool flat = true;
+  static bool flat = false; // 2.0: depth ON by default; Settings › Look › Flat for very old phones
 
   /// decorative looping animations (pulsing pins …): off. They kept the GPU busy at 60 fps while the student reads.
   static bool animations = false;

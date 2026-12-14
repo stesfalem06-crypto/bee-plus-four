@@ -12,11 +12,13 @@ import 'art.dart';
 import 'page.dart';
 import '../theme/perf.dart';
 
-final _dL = Deco(Palette.light), _dD = Deco(Palette.darkP);
+final _decos = <String, Deco>{};
+Deco _decoFor(Palette p) => _decos.putIfAbsent(p.skin, () => Deco(p));
 
 /// `final k = Kit.of(context); k.p.ink, k.d.card()`
 class Kit {
-  Kit._(this.s) : p = s.dark ? Palette.darkP : Palette.light, d = s.dark ? _dD : _dL;
+  // 2.0: the palette comes from the chosen skin (Home › Theme); Forest & Sand is the dark one
+  Kit._(this.s) : p = Palette.forSkin(s.skin), d = _decoFor(Palette.forSkin(s.skin));
   final HighState s;
   final Palette p;
   final Deco d;

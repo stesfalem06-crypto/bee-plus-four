@@ -11,6 +11,7 @@ import '../data/repository.dart';
 import 'links.dart';
 import 'page_gate.dart';
 import '../theme/perf.dart';
+import '../theme/tokens.dart' show Palette;
 import '../notes/jr/data/repository.dart' show NotesRepo;
 
 DateTime Function() highNow = DateTime.now;
@@ -86,7 +87,10 @@ class HighState extends ChangeNotifier {
 
   /// Flat look (solid soft colours, no blurred shadows): on unless the user picked "Clay" in Settings > Look.
   /// Stored as 'flat' (the old 'lite' switch is not carried over: flat is the new default for everyone).
-  bool flat = true;
+  bool flat = false;
+
+  /// 2.0 skin (Home › Theme): frost (default) | clay | playful | forest | botanical. Stored as 'skin2'.
+  String skin = 'frost';
   String cat = 'matric';
   String lang = 'en';
   Map<String, dynamic> answers = {};
@@ -315,7 +319,8 @@ class HighState extends ChangeNotifier {
     return n == 0 ? 0 : jsRound(100 * r / n).clamp(0, 100);
   }
 
-  bool get dark => theme == 'dark';
+  /// Forest & Sand is the dark skin (the notes renderer follows it)
+  bool get dark => skin == 'forest';
 
   Future<void> load() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -344,8 +349,10 @@ class HighState extends ChangeNotifier {
   void fromJson(Map<String, dynamic> o) {
     name = o['name'] as String?;
     theme = (o['theme'] as String?) ?? 'light';
-    flat = o['flat'] != false;
+    // 2.0: depth (clay) is the default; only the NEW 'flat2' switch turns Flat on (the old 'flat' is not carried over)
+    flat = o['flat2'] == true;
     Perf.flat = flat;
+    skin = Palette.skinIds.contains(o['skin2']) ? o['skin2'] as String : 'frost';
     lang = (o['lang'] as String?) == 'en' ? 'en' : 'ti';
     cat = (o['cat'] as String?) ?? 'matric';
     answers = Map<String, dynamic>.from(o['answers'] as Map? ?? {});
@@ -372,7 +379,8 @@ class HighState extends ChangeNotifier {
     'v': 2,
     'name': name,
     'theme': theme,
-    'flat': flat,
+    'flat2': flat,
+    'skin2': skin,
     'lang': lang,
     'cat': cat,
     'answers': answers,
@@ -430,6 +438,14 @@ class HighState extends ChangeNotifier {
     flat = v;
     Perf.setFlat(v);
     changed();
+  }
+
+  /// switch skin live (everything repaints: decorations compare equal across skins otherwise)
+  void setSkin(String id) {
+    if (!Palette.skinIds.contains(id) || id == skin) return;
+    skin = id;
+    changed();
+    WidgetsBinding.instance.reassembleApplication();
   }
 
   void toggleTheme() => setTheme(dark ? 'light' : 'dark');

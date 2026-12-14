@@ -572,7 +572,7 @@ class _AwetSolvedView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text('🧮 ${sol.title}', style: ts(15, w900, p.ink)),
+        Text(sol.title, style: ts(15, w900, p.ink)),
         Text('${sol.topic} · solved by Awet', style: ts(12, w800, p.ink3)),
         for (final (i, st) in sol.steps.indexed)
           Row(
@@ -614,7 +614,7 @@ class _AwetLockedView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Text('🔒 Awet\u2019s solver is locked on this phone', style: ts(15, w900, p.ink)),
+        Text('Awet\u2019s solver is locked on this phone', style: ts(15, w900, p.ink)),
         Text(msg, style: ts(13.5, w700, p.ink2, height: 1.45)),
         Text('Your old notes and exams stay open.', style: ts(12.5, w800, p.ink3)),
         Press(
