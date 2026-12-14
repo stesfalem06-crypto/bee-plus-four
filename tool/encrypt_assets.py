@@ -27,7 +27,7 @@ Usage:
     python3 tool/encrypt_assets.py --verify   # decrypt every blob and compare with its source
 Needs:  pip install cryptography
 """
-import gzip, hashlib, json, os, re, struct, sys
+import gzip, hashlib, hmac, json, os, re, struct, sys
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +35,16 @@ LIST = os.path.join(ROOT, 'tool', 'content_assets.txt')
 OUT = os.path.join(ROOT, 'assets', 'c')
 DEFINE = os.path.join(ROOT, '.four_content_define.json')
 MAGIC, VERSION, HDR = b'4CF', 1, 21
+# 2.0.1: 2.0-only content. Paths listed here (they must also be in content_assets.txt) are sealed as format v2 with
+# the key HMAC-SHA256(content key, "four-content-v2"). ContentChannel.kt releases that key only to an install whose
+# licence record verifies with its own Keystore key and is a full-tier unlock, so cloned / legacy copies cannot read it.
+LIST_V2 = os.path.join(ROOT, 'tool', 'content_assets_v2.txt')
+
+
+def v2_paths():
+    if not os.path.exists(LIST_V2):
+        return set()
+    return {l.strip() for l in open(LIST_V2, encoding='utf-8') if l.strip() and not l.startswith('#')}
 
 
 def key_file():
@@ -83,20 +93,20 @@ def masks():
     return a, b
 
 
-def header(flags, n):
-    return MAGIC + bytes([VERSION, flags]) + struct.pack('>I', n)
+def header(flags, n, version=VERSION):
+    return MAGIC + bytes([version, flags]) + struct.pack('>I', n)
 
 
-def seal(aes, path, plain):
+def seal(aes, path, plain, version=VERSION):
     z = gzip.compress(plain, 9, mtime=0)
     flags, body = (1, z) if len(z) <= len(plain) * 0.92 else (0, plain)
-    h = header(flags, len(plain))
+    h = header(flags, len(plain), version)
     nonce = os.urandom(12)
     return h + nonce + aes.encrypt(nonce, body, h + path.encode())
 
 
-def open_blob(aes, path, blob):
-    if blob[:3] != MAGIC or blob[3] != VERSION:
+def open_blob(aes, path, blob, version=VERSION):
+    if blob[:3] != MAGIC or blob[3] != version:
         raise ValueError('bad header')
     flags, n = blob[4], struct.unpack('>I', blob[5:9])[0]
     body = aes.decrypt(blob[9:HDR], blob[HDR:], blob[:9] + path.encode())
@@ -112,7 +122,11 @@ def main():
     key = open(kf, 'rb').read()
     if len(key) != 32:
         sys.exit(f'{kf}: expected 32 bytes')
-    aes = AESGCM(key)
+    aes1 = AESGCM(key)
+    aes2 = AESGCM(hmac.new(key, b'four-content-v2', hashlib.sha256).digest())
+    v2 = v2_paths()
+    def pick(p):
+        return (aes2, 2) if p in v2 else (aes1, VERSION)
     a, b = masks()
     c = bytes(x ^ y ^ z for x, y, z in zip(key, a, b))
     paths = sources()
@@ -127,7 +141,8 @@ def main():
         bad = 0
         for n, p in names.items():
             try:
-                ok = open_blob(aes, p, open(os.path.join(OUT, n), 'rb').read()) == open(os.path.join(ROOT, p), 'rb').read()
+                a_, v_ = pick(p)
+                ok = open_blob(a_, p, open(os.path.join(OUT, n), 'rb').read(), v_) == open(os.path.join(ROOT, p), 'rb').read()
             except Exception as e:  # noqa
                 ok = False
             if not ok:
@@ -142,14 +157,15 @@ def main():
         plain = open(os.path.join(ROOT, p), 'rb').read()
         dst = os.path.join(OUT, n)
         src_bytes += len(plain)
+        a_, v_ = pick(p)
         try:
-            if open_blob(aes, p, open(dst, 'rb').read()) == plain:
+            if open_blob(a_, p, open(dst, 'rb').read(), v_) == plain:
                 kept += 1
                 out_bytes += os.path.getsize(dst)
                 continue
         except Exception:  # missing, other key, changed source
             pass
-        blob = seal(aes, p, plain)
+        blob = seal(a_, p, plain, v_)
         with open(dst + '.tmp', 'wb') as f:
             f.write(blob)
         os.replace(dst + '.tmp', dst)

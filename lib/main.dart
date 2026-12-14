@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'high/app.dart';
+import 'high/promo/four2_promo.dart';
 import 'high/high.dart';
 import 'high/state/app_state.dart';
 import 'licensing/device_guard.dart';
@@ -75,9 +76,12 @@ class _FourRootState extends State<FourRoot> {
     _rechecking = true;
     try {
       final blocked = await widget.unlock.recheckEnvironment();
+      // 2.0.1: new clock reading (clone grace / Awet trial / 4 AI check); a copy whose grace ended locks now
+      final stillOpen = await widget.unlock.refresh();
       if (!mounted) return;
       setState(() {
         _strict = blocked ? widget.unlock.lastEnv : null;
+        if (!blocked && _open && !stillOpen) _open = false;
         if (blocked) {
           _open = false;
         } else if (!_open && widget.unlock.isUnlocked) {
@@ -143,7 +147,7 @@ class _FourRootState extends State<FourRoot> {
           : !_open
               ? LockScreen(unlock: widget.unlock, onUnlocked: _unlocked)
               : _state != null
-                  ? HighScreen(state: _state)
+                  ? Four2PromoLayer(unlock: widget.unlock, child: HighScreen(state: _state))
                   : OpeningPane(err: _err, onRetry: _err == null ? null : _retry),
     );
   }

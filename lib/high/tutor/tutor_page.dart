@@ -15,8 +15,9 @@ import '../theme/tokens.dart';
 import '../widgets/kit.dart';
 import '../widgets/page.dart';
 import '../widgets/rich.dart';
+import '../../licensing/four2_policy.dart';
+import '../../licensing/lock_screen.dart';
 import '../../licensing/unlock_store.dart';
-import '../../resources/resources_ui.dart' show openUnlock;
 import 'awet_solver.dart';
 import 'tutor_answer.dart';
 import 'tutor_index.dart';
@@ -29,7 +30,7 @@ class _Msg {
   final String text;
   TutorAnswer? ans; // null while thinking
   AwetSolution? solved; // 2.0: Awet solved it step by step
-  bool locked = false; // 2.0 Policy B: a solvable problem on a legacy (copied) install
+  bool locked = false; // a solvable problem while Awet's solver is locked (legacy copy, or the 25-day trial is over)
   final key = GlobalKey(); // the answer bubble: scrolled to its top when it arrives
 }
 
@@ -204,17 +205,21 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
     } catch (_) {}
     if (sol != null) {
       final store = UnlockStore.current;
-      final locked = store != null && store.isLegacyOnly;
-      if (_asking == t) _asking = null;
-      if (!mounted) return;
-      final solved = sol;
-      setState(() {
-        m.locked = locked;
-        if (!locked) m.solved = solved;
-        m.ans = TutorAnswer(query: t, title: solved.title);
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _toAnswer(m));
-      return;
+      // 2.0.1: only the SOLVER locks (legacy copy, or trial over and not unlocked). The notes tutor below still
+      // answers the same question (explains the topic, never solves the problem) for everyone.
+      final locked = store != null && !store.awetAllowed;
+      if (!locked) {
+        if (_asking == t) _asking = null;
+        if (!mounted) return;
+        final solved = sol;
+        setState(() {
+          m.solved = solved;
+          m.ans = TutorAnswer(query: t, title: solved.title);
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _toAnswer(m));
+        return;
+      }
+      if (mounted) setState(() => m.locked = true);
     }
     TutorAnswer a;
     try {
@@ -232,6 +237,52 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => m.ans = a);
     WidgetsBinding.instance.addPostFrameCallback((_) => _toAnswer(m));
+  }
+
+  /// 2.0.1: Awet's own unlock screen (a Bee Seller code entered here unlocks the solver for good).
+  void _openAwetUnlock() {
+    final store = UnlockStore.current;
+    if (store == null) return;
+    final nav = HighNav.of(context);
+    nav.push(LockScreen(
+      unlock: store,
+      forAwet: true,
+      onUnlocked: () {
+        nav.back();
+        if (mounted) setState(() {});
+      },
+    ));
+  }
+
+  /// 2.0.1: the 25-day Awet trial line (trial from day 1, countdown from day 20, "ended" after day 25).
+  Widget? _trialBanner(BuildContext context) {
+    final store = UnlockStore.current;
+    if (store == null || !store.hasFullAccess || store.awetUnlocked) return null;
+    final k = Kit.of(context), p = k.p;
+    final tr = store.trial;
+    final String text;
+    final bool strong;
+    if (tr.ended) {
+      text = 'Awet\u2019s free trial has ended. Tap to unlock Awet\u2019s solver. The notes tutor still explains every topic.';
+      strong = true;
+    } else if (tr.countdown) {
+      final d = tr.daysLeft;
+      text = 'Awet free trial ends in $d day${d == 1 ? '' : 's'}. Tap to unlock Awet for good.';
+      strong = true;
+    } else {
+      text = 'Awet free trial \u00b7 day ${tr.day} of ${Four2Policy.trialDays}';
+      strong = false;
+    }
+    return Press(
+      onTap: strong ? _openAwetUnlock : null,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: k.d.raised(strong ? p.coral : p.sage.tile, radius: 12),
+        child: Text(text, style: ts(strong ? 13 : 12.5, w800, strong ? p.onCoral : p.ink2, height: 1.35)),
+      ),
+    );
   }
 
   List<String> _sugg() {
@@ -311,7 +362,17 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
           // same key as the answer: the bubble is updated in place (no remount / blank frame when the answer lands)
           bot(Text(_ready == null ? 'Opening my notes… (first time only)' : 'Looking it up…', style: ts(13.5, w700, p.ink2)), key: m.key)
         else if (m.locked)
-          bot(_AwetLockedView(onCode: () => openUnlock(context)), key: m.key)
+          bot(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                _AwetLockedView(onCode: _openAwetUnlock),
+                _AnswerView(a: m.ans!, onNotes: _openNotes, onAsk: _ask),
+              ],
+            ),
+            key: m.key,
+          )
         else if (m.solved != null)
           bot(_AwetSolvedView(sol: m.solved!), key: m.key)
         else
@@ -332,6 +393,7 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
       top: const TopBar(title: 'Awet · Tutor', sub: 'Step-by-step Math & Physics, notes, exercises and matric papers'),
       body: Column(
         children: [
+          ?_trialBanner(context),
           Expanded(
             child: ScrollConfiguration(
               behavior: const NoGlow(),
@@ -600,7 +662,8 @@ class _AwetSolvedView extends StatelessWidget {
   }
 }
 
-/// 2.0 Policy B: this 4 came from another phone, so Awet's solver needs a code made for THIS phone.
+/// Awet's solver is locked: a Policy B legacy copy (needs a code for THIS phone), or the 25-day trial is over.
+/// The notes tutor's answer is shown right under this card.
 class _AwetLockedView extends StatelessWidget {
   const _AwetLockedView({required this.onCode});
   final VoidCallback onCode;
@@ -608,22 +671,28 @@ class _AwetLockedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Kit.of(context), p = k.p;
-    final msg = UnlockStore.current?.legacyNotice ??
-        'Awet\u2019s solver is a new 4 2.0 feature. It needs a code made for this phone.';
+    final store = UnlockStore.current;
+    final legacy = store?.isLegacyOnly ?? false;
+    final title = legacy ? 'Awet\u2019s solver is locked on this phone' : 'Awet\u2019s free trial has ended';
+    final msg = legacy
+        ? (store?.legacyNotice ?? 'Awet\u2019s solver is a new 4 2.0 feature. It needs a code made for this phone.')
+        : 'Awet solves Math and Physics problems step by step. To keep it, ask your Bee seller for an Awet code for '
+            'this phone, or call ${Four2Policy.phone}. It stays unlocked for good.';
+    final foot = legacy ? 'Your old notes and exams stay open.' : 'Here is what your notes say about it:';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Text('Awet\u2019s solver is locked on this phone', style: ts(15, w900, p.ink)),
+        Text(title, style: ts(15, w900, p.ink)),
         Text(msg, style: ts(13.5, w700, p.ink2, height: 1.45)),
-        Text('Your old notes and exams stay open.', style: ts(12.5, w800, p.ink3)),
+        Text(foot, style: ts(12.5, w800, p.ink3)),
         Press(
           onTap: onCode,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             alignment: Alignment.center,
             decoration: k.d.raised(p.coral, radius: 12),
-            child: Text('Enter a Bee Seller code', style: ts(14, w900, p.onCoral)),
+            child: Text(legacy ? 'Enter a Bee Seller code' : 'Unlock Awet with a Bee Seller code', style: ts(14, w900, p.onCoral)),
           ),
         ),
       ],

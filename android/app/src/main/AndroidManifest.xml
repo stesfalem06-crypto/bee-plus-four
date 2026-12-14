@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- 1.0.5 STRICT: open the system uninstall dialog for 4 (and for a detected tooling app). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <!-- 2.0.1: Awet trial-end and version-3 notices (local notifications only; no network). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <!-- 1.0.3 anti-clone: an unlocked 4 must not travel to another phone with Smart Switch, Google backup,
@@ -72,6 +74,8 @@
             android:authorities="com.four.student.unlockstatus"
             android:exported="true"
             android:readPermission="com.four.permission.READ_UNLOCK_STATUS" />
+        <!-- 2.0.1: posts the scheduled Awet trial-end / version-3 notices (alarms set by the app itself). -->
+        <receiver android:name=".FourPromoReceiver" android:exported="false" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
@@ -86,6 +90,9 @@
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
         <package android:name="com.google.android.gms" />
+        <!-- 2.0.1: the 4 AI app (unlocks Awet after a signing-certificate check, FourAiLink.kt). Keep in sync with
+             FourAiLink.PACKAGE. -->
+        <package android:name="com.four.ai" />
         <!-- 1.0.5 STRICT: tooling / root / hook / cloner packages we need to see without QUERY_ALL_PACKAGES. -->
         <package android:name="com.topjohnwu.magisk" />
         <package android:name="io.github.vvb2060.magisk" />

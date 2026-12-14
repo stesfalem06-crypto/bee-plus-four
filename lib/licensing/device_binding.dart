@@ -55,6 +55,17 @@ class BindState {
     this.notice,
     this.at = 0,
     String? tier,
+    this.awet = false,
+    this.awetBy,
+    this.trialStart = 0,
+    this.graceStart = 0,
+    this.cloneExpired = false,
+    this.hi = 0,
+    this.lastWall = 0,
+    this.boot = -1,
+    this.elapsed = 0,
+    this.rollbacks = 0,
+    this.epoch = 0,
   })  : tier = tier ?? tierFor(origin),
         ids = _dedupe([hw, ...ids]),
         nonces = List.unmodifiable(nonces);
@@ -93,6 +104,24 @@ class BindState {
   final String tier;
   bool get fullAccess => unlocked && tier == tierFull;
 
+  // ── 2.0.1 (see four2_policy.dart) ──
+  /// Awet's solver unlocked for good (Bee Seller code or the 4 AI app). Never re-locks.
+  final bool awet;
+  /// 'code' | '4ai' (how [awet] was earned)
+  final String? awetBy;
+  /// Effective time (ms) the 25-day Awet trial started (first full-access launch of 2.0.1+); 0 = not started.
+  final int trialStart;
+  /// Effective time (ms) a legacy (Smart-Switched / cloned) copy was first seen on 2.0.1+; 0 = not started.
+  final int graceStart;
+  /// Sticky: the 28-day grace of a legacy copy is over (or its clock was wound back). Cleared only by a code.
+  final bool cloneExpired;
+  /// Clock-rollback guard: newest effective time seen, the raw wall clock last seen, boot count and
+  /// elapsedRealtime at that moment, and how many backward jumps were seen.
+  final int hi, lastWall, boot, elapsed, rollbacks;
+  /// Licence epoch: records sealed by 2.0.1+ carry [currentEpoch].
+  final int epoch;
+  static const currentEpoch = 3;
+
   static List<String> _dedupe(List<String> ids) {
     final seen = <String>{};
     return List.unmodifiable([for (final i in ids) if (i.isNotEmpty && seen.add(QrPayload.normalizeId(i))) i]);
@@ -103,7 +132,9 @@ class BindState {
     return n.isNotEmpty && ids.any((i) => QrPayload.normalizeId(i) == n);
   }
 
-  BindState copyWith({String? hw, List<String>? ids, bool? unlocked, List<String>? nonces, String? origin, String? notice, bool clearNotice = false, int? at, String? tier}) => BindState(
+  BindState copyWith({String? hw, List<String>? ids, bool? unlocked, List<String>? nonces, String? origin, String? notice, bool clearNotice = false, int? at, String? tier,
+          bool? awet, String? awetBy, int? trialStart, int? graceStart, bool? cloneExpired, int? hi, int? lastWall, int? boot, int? elapsed, int? rollbacks, int? epoch}) =>
+      BindState(
         hw: hw ?? this.hw,
         ids: ids ?? this.ids,
         unlocked: unlocked ?? this.unlocked,
@@ -113,6 +144,17 @@ class BindState {
         notice: clearNotice ? null : (notice ?? this.notice),
         at: at ?? this.at,
         tier: tier ?? this.tier,
+        awet: awet ?? this.awet,
+        awetBy: awetBy ?? this.awetBy,
+        trialStart: trialStart ?? this.trialStart,
+        graceStart: graceStart ?? this.graceStart,
+        cloneExpired: cloneExpired ?? this.cloneExpired,
+        hi: hi ?? this.hi,
+        lastWall: lastWall ?? this.lastWall,
+        boot: boot ?? this.boot,
+        elapsed: elapsed ?? this.elapsed,
+        rollbacks: rollbacks ?? this.rollbacks,
+        epoch: epoch ?? this.epoch,
       );
 
   Map<String, Object?> toJson() => {
@@ -126,6 +168,17 @@ class BindState {
         if (notice != null) 'r': notice,
         'at': at,
         't': tier,
+        if (awet) 'aw': true,
+        if (awetBy != null) 'ab': awetBy,
+        if (trialStart != 0) 'tr': trialStart,
+        if (graceStart != 0) 'gs': graceStart,
+        if (cloneExpired) 'cx': true,
+        if (hi != 0) 'hi': hi,
+        if (lastWall != 0) 'lw': lastWall,
+        if (boot != -1) 'bc': boot,
+        if (elapsed != 0) 'el': elapsed,
+        if (rollbacks != 0) 'rb': rollbacks,
+        if (epoch != 0) 'ep': epoch,
       };
 
   static BindState? fromJson(Object? j) {
@@ -140,8 +193,21 @@ class BindState {
       notice: j['r'] as String?,
       at: (j['at'] as num?)?.toInt() ?? 0,
       tier: j['t'] as String?,
+      awet: j['aw'] == true,
+      awetBy: j['ab'] as String?,
+      trialStart: _int(j['tr']),
+      graceStart: _int(j['gs']),
+      cloneExpired: j['cx'] == true,
+      hi: _int(j['hi']),
+      lastWall: _int(j['lw']),
+      boot: j['bc'] is num ? (j['bc'] as num).toInt() : -1,
+      elapsed: _int(j['el']),
+      rollbacks: _int(j['rb']),
+      epoch: _int(j['ep']),
     );
   }
+
+  static int _int(Object? v) => v is num ? v.toInt() : 0;
 }
 
 /// What is stored: the exact body string plus its two MACs.

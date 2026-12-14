@@ -27,6 +27,11 @@ import 'package:flutter/services.dart';
 import '../licensing/secrets.dart';
 
 const kContentBlobDir = 'assets/c';
+
+/// 2.0.1: the sealed licence record (set by UnlockStore). Handed to ContentChannel.kt, which opens format-v2 blobs
+/// (2.0-only content, tool/content_assets_v2.txt) only when that record verifies with THIS install's Keystore key
+/// and is a full-tier unlock. Cloned / legacy copies never get the v2 key.
+String? Function()? contentLicenceRecord;
 const _magic = [0x34, 0x43, 0x46]; // '4CF'
 const _version = 1;
 const _hdr = 21;
@@ -202,7 +207,7 @@ class ContentVault {
   }
 
   Future<bool> _ensureNative() => _nativeReady ??= _channel
-      .invokeMethod<bool>('init', {'s': FourSecrets.contentShare()})
+      .invokeMethod<bool>('init', {'s': FourSecrets.contentShare(), 'r': contentLicenceRecord?.call()})
       .then((v) => v == true, onError: (Object _) => false)
       .then((ok) {
         if (!ok) _nativeReady = null; // try again next time

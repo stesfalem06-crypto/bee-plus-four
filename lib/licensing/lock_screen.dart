@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'qr_payload.dart';
+import 'four2_policy.dart';
 import 'unlock_store.dart';
 
 const _ink = Color(0xFF3E3129);
@@ -78,9 +79,12 @@ String _humanScanError(String? code, String? message) {
 }
 
 class LockScreen extends StatefulWidget {
-  const LockScreen({super.key, required this.unlock, required this.onUnlocked});
+  const LockScreen({super.key, required this.unlock, required this.onUnlocked, this.forAwet = false});
   final UnlockStore unlock;
   final VoidCallback onUnlocked;
+
+  /// 2.0.1: opened from Awet's lock card; a valid code also unlocks Awet's solver for good.
+  final bool forAwet;
 
   @override
   State<LockScreen> createState() => _LockScreenState();
@@ -590,12 +594,12 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
     });
     final fromCamera = source != null;
     await _nativeLog('applyPayload source=${source ?? 'typed'} len=${raw.trim().length}');
-    var r = await widget.unlock.applyPayload(raw);
+    var r = await widget.unlock.applyPayload(raw, forAwet: widget.forAwet);
     if (!r.isOk && (r.reason == UnlockFail.notBeeCode || r.reason == UnlockFail.badSignature)) {
       final fixed = await _recover(raw);
       if (fixed != null && fixed != raw.trim()) {
         await _nativeLog('recoverCode fixed the code');
-        r = await widget.unlock.applyPayload(fixed);
+        r = await widget.unlock.applyPayload(fixed, forAwet: widget.forAwet);
       }
     }
     if (!mounted) return;
@@ -659,6 +663,23 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                 textAlign: TextAlign.center,
                 style: _ts(15, FontWeight.w700, const Color(0xFFFFE7D4)),
               ),
+              if (widget.unlock.cloneLocked) ...[
+                // 2.0.1: a Smart-Switched / cloned copy whose 28 days are over
+                const SizedBox(height: 16),
+                DecoratedBox(
+                  decoration: BoxDecoration(color: const Color(0xFFC24E32), borderRadius: BorderRadius.circular(20)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Column(
+                      children: [
+                        Text('Call ${Four2Policy.phone}', textAlign: TextAlign.center, style: _ts(26, FontWeight.w900, const Color(0xFFFFFFFF))),
+                        const SizedBox(height: 4),
+                        Text('to unlock 4 on this phone', textAlign: TextAlign.center, style: _ts(15, FontWeight.w800, const Color(0xFFFFE7D4))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               AnimatedBuilder(
                 animation: _tilt,
@@ -676,7 +697,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                     child: Column(
                       children: [
-                        Text('Your classroom, locked in', textAlign: TextAlign.center, style: _ts(18, FontWeight.w900, _ink)),
+                        Text(widget.forAwet ? 'Unlock Awet for good' : 'Your classroom, locked in', textAlign: TextAlign.center, style: _ts(18, FontWeight.w900, _ink)),
                         const SizedBox(height: 12),
                         DecoratedBox(
                           decoration: BoxDecoration(color: _cream, borderRadius: BorderRadius.circular(22)),

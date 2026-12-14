@@ -1,0 +1,2 @@
+# 2.0.1: 2.0-only content (format v2, see tool/encrypt_assets.py). One asset path per line; each must also be
+# listed in content_assets.txt. Empty in 2.0.1: no new content ships in this build yet.

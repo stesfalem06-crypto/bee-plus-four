@@ -57,7 +57,7 @@ class HomePage extends StatelessWidget {
         ? "You're on a ${st.cur}-day streak. Keep it glowing!"
         : "Let's make today count.";
     return PageShell(
-      top: TopBar(title: '4', sub: 'Grade 9–12 · matric prep & notes', coachKey: CoachKeys.settings, mark: kCopyrightMark),
+      top: TopBar(title: '4', sub: 'SHAMM TESFALEM 07162947', coachKey: CoachKeys.settings, mark: kCopyrightMark),
       body: ScreenList(
         controller: controller,
         children: Stagger.wrap([

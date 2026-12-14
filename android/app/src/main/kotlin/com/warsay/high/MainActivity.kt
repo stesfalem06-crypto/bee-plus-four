@@ -103,6 +103,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val updates = UpdateChannel(this)
     private val guard = GuardChannel(this)
     private val content = ContentChannel(this)
+    private val four2 = Four2Channel(this)
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -223,6 +224,7 @@ class MainActivity : FlutterFragmentActivity() {
         updates.attach(flutterEngine.dartExecutor.binaryMessenger)
         guard.attach(flutterEngine.dartExecutor.binaryMessenger)
         content.attach(flutterEngine.dartExecutor.binaryMessenger)
+        four2.attach(flutterEngine.dartExecutor.binaryMessenger)
         ch.setMethodCallHandler { call, result ->
             try {
                 handle(call, result)

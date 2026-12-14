@@ -60,6 +60,29 @@ class GuardChannel(private val activity: Activity) {
         // lib/licensing/secrets.dart, C is compiled into the Dart code from a gitignored file at build time.
         private val CONTENT_B = byteArrayOf(-42, -61, -5, 66, 11, -56, 19, -23, 55, 59, -100, 69, 15, -119, -24, 104, 105, -14, 62, -2, -22, 111, -72, -23, 29, -19, 15, -109, 19, -121, -44, -5)
 
+        /**
+         * 2.0.1: true when [raw] (the SealedRecord JSON in prefs four_bind_v2) carries a Keystore HMAC made by THIS
+         * install's non-exportable key, and its body is an open full-tier unlock whose clone grace has not ended.
+         * A record copied from another phone (Smart Switch / backup / cloner) fails: its Keystore key is not here.
+         */
+        internal fun fullTierRecord(raw: String): Boolean = try {
+            val j = org.json.JSONObject(raw)
+            val body = j.getString("b")
+            val mac = j.optString("k", "")
+            val ks = KeyStore.getInstance(KS).apply { load(null) }
+            val key = ks.getKey(BIND_ALIAS, null) as? SecretKey
+            if (mac.isEmpty() || key == null) false else {
+                val got = Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal("K|$body".toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                if (!MessageDigest.isEqual(got.toByteArray(), mac.toByteArray())) false else {
+                    val b = org.json.JSONObject(body)
+                    b.optBoolean("u", false) && b.optString("t", "") == "full" && !b.optBoolean("cx", false)
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+
         /** Content key from the Dart share (A xor C) and this side's share B. */
         internal fun contentKey(dartShare: ByteArray): ByteArray? {
             if (dartShare.size != CONTENT_B.size) return null

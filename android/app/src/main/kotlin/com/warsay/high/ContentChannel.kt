@@ -28,6 +28,9 @@ class ContentChannel(private val context: Context) {
 
         /** per process (survives an activity re-creation; the Dart side also re-sends it when told "no key") */
         @Volatile private var key: SecretKeySpec? = null
+
+        /** 2.0.1: key of format-v2 blobs (2.0-only content). Set only for a full-tier licence sealed by THIS install. */
+        @Volatile private var key2: SecretKeySpec? = null
     }
 
     fun attach(messenger: BinaryMessenger) {
@@ -38,7 +41,16 @@ class ContentChannel(private val context: Context) {
                     "init" -> {
                         // 2.0: libfourguard must confirm the APK is signed with the Four key, else no key (re-signed copies stay sealed)
                         val k = if (FourGuard.signatureOk(context)) GuardChannel.contentKey(call.argument<ByteArray>("s") ?: ByteArray(0)) else null
-                        if (k != null) key = SecretKeySpec(k, "AES")
+                        if (k != null) {
+                            key = SecretKeySpec(k, "AES")
+                            // 2.0-only content: derived key, released only when the Keystore-sealed licence is full tier
+                            val rec = call.argument<String>("r")
+                            key2 = if (rec != null && GuardChannel.fullTierRecord(rec)) {
+                                val d = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(k, "HmacSHA256")) }
+                                    .doFinal("four-content-v2".toByteArray(Charsets.UTF_8))
+                                SecretKeySpec(d, "AES").also { d.fill(0) }
+                            } else null
+                        }
                         k?.fill(0)
                         result.success(key != null)
                     }
@@ -55,14 +67,16 @@ class ContentChannel(private val context: Context) {
         val k = key ?: throw IllegalStateException("no key")
         val lookup = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(name)
         val blob = context.assets.open(lookup).use { it.readBytes() }
-        if (blob.size < HDR + 16 || blob[0] != MAGIC[0] || blob[1] != MAGIC[1] || blob[2] != MAGIC[2] || blob[3].toInt() != 1) {
+        if (blob.size < HDR + 16 || blob[0] != MAGIC[0] || blob[1] != MAGIC[1] || blob[2] != MAGIC[2] || (blob[3].toInt() != 1 && blob[3].toInt() != 2)) {
             throw IllegalStateException("bad blob")
         }
+        // v2 = 2.0-only content: a cloned / legacy / unverified install has no key2 and cannot open it
+        val useKey = if (blob[3].toInt() == 2) (key2 ?: throw SecurityException("v2")) else k
         val flags = blob[4].toInt()
         val n = ((blob[5].toInt() and 0xff) shl 24) or ((blob[6].toInt() and 0xff) shl 16) or
             ((blob[7].toInt() and 0xff) shl 8) or (blob[8].toInt() and 0xff)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, blob, 9, 12))
+        c.init(Cipher.DECRYPT_MODE, useKey, GCMParameterSpec(128, blob, 9, 12))
         c.updateAAD(blob, 0, 9)
         c.updateAAD(path.toByteArray(Charsets.UTF_8))
         val body = c.doFinal(blob, HDR, blob.size - HDR)
