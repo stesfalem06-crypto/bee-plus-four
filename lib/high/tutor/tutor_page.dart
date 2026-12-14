@@ -1,4 +1,4 @@
-// Tutor tab: Kokob, an offline tutor over the WHOLE app — notes (every subject, Grades 9–12, incl. the per-unit files),
+// Tutor tab: Awet (2.0; she), a tutor that works with no internet over the WHOLE app — notes (every subject, Grades 9–12, incl. the per-unit files),
 // glossary, tips, worked examples, unit quizzes, labs / interactive cards, exam-pack concepts, the exercise bank and
 // every matric / model question. Search = lib/high/tutor/tutor_index.dart (index built by tool/build_tutor_index.py),
 // answers = tutor_answer.dart. The index is loaded (in a background isolate) the first time this tab is opened.
@@ -15,6 +15,9 @@ import '../theme/tokens.dart';
 import '../widgets/kit.dart';
 import '../widgets/page.dart';
 import '../widgets/rich.dart';
+import '../../licensing/unlock_store.dart';
+import '../../resources/resources_ui.dart' show openUnlock;
+import 'awet_solver.dart';
 import 'tutor_answer.dart';
 import 'tutor_index.dart';
 import 'tutor_worker.dart';
@@ -25,6 +28,8 @@ class _Msg {
   final bool me;
   final String text;
   TutorAnswer? ans; // null while thinking
+  AwetSolution? solved; // 2.0: Awet solved it step by step
+  bool locked = false; // 2.0 Policy B: a solvable problem on a legacy (copied) install
   final key = GlobalKey(); // the answer bubble: scrolled to its top when it arrives
 }
 
@@ -192,6 +197,25 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
       _c.clear();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
+    // 2.0: Awet tries to SOLVE it first (Math & Physics, on this phone); otherwise the notes search answers
+    AwetSolution? sol;
+    try {
+      sol = AwetSolver.solve(t);
+    } catch (_) {}
+    if (sol != null) {
+      final store = UnlockStore.current;
+      final locked = store != null && store.isLegacyOnly;
+      if (_asking == t) _asking = null;
+      if (!mounted) return;
+      final solved = sol;
+      setState(() {
+        m.locked = locked;
+        if (!locked) m.solved = solved;
+        m.ans = TutorAnswer(query: t, title: solved.title);
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toAnswer(m));
+      return;
+    }
     TutorAnswer a;
     try {
       final ix = await _ix;
@@ -261,11 +285,11 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Selam ${s.name ?? 'Student'}! I'm 4, your offline tutor.", style: ts(15, w900, p.ink)),
+            Text("Selam ${s.name ?? 'Student'}! I'm Awet, your tutor.", style: ts(15, w900, p.ink)),
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Ask me about anything in your notes, Grades 9–12. I explain it step by step, take you to the right lesson and give you exercises and matric questions on it.',
+                'Ask me about anything in your notes, Grades 9–12, or give me a Math or Physics problem and I will solve it step by step. I also take you to the right lesson and give you exercises and matric questions on it.',
                 style: ts(13.5, w700, p.ink2, height: 1.45),
               ),
             ),
@@ -286,6 +310,10 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
         else if (m.ans == null)
           // same key as the answer: the bubble is updated in place (no remount / blank frame when the answer lands)
           bot(Text(_ready == null ? 'Opening my notes… (first time only)' : 'Looking it up…', style: ts(13.5, w700, p.ink2)), key: m.key)
+        else if (m.locked)
+          bot(_AwetLockedView(onCode: () => openUnlock(context)), key: m.key)
+        else if (m.solved != null)
+          bot(_AwetSolvedView(sol: m.solved!), key: m.key)
         else
           bot(
             _AnswerView(a: m.ans!, onNotes: _openNotes, onAsk: _ask),
@@ -301,7 +329,7 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
     );
     final f = _focus;
     return PageShell(
-      top: const TopBar(title: 'Tutor', sub: 'Offline · answers from your notes, exercises and matric papers'),
+      top: const TopBar(title: 'Awet · Tutor', sub: 'Step-by-step Math & Physics, notes, exercises and matric papers'),
       body: Column(
         children: [
           Expanded(
@@ -355,7 +383,18 @@ class _TutorPageState extends State<TutorPage> with WidgetsBindingObserver {
               spacing: 8,
               children: [
                 Expanded(
-                  child: Field(controller: _c, placeholder: 'Ask about any topic…', onChanged: _typed, onSubmitted: _ask),
+                  child: Field(controller: _c, placeholder: 'Ask Awet a topic or a problem…', onChanged: _typed, onSubmitted: _ask),
+                ),
+                Press(
+                  onTap: () {
+                    _c.clear();
+                    _typed('');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    decoration: k.d.raised(p.surface2, radius: 12),
+                    child: Text('Clear', style: ts(12.5, w900, p.ink2)),
+                  ),
                 ),
                 CBtn('send', onTap: () => _ask(_c.text)),
               ],
@@ -517,4 +556,77 @@ void resetTutorChat() {
   _subject = null;
   _grade = null;
   _focusOn = true;
+}
+
+
+/// 2.0: Awet's worked solution (numbered steps + a highlighted answer). Long steps wrap; nothing scrolls sideways.
+class _AwetSolvedView extends StatelessWidget {
+  const _AwetSolvedView({required this.sol});
+  final AwetSolution sol;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Kit.of(context), p = k.p;
+    final body = ts(13.5, w700, p.ink2, height: 1.45);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Text('🧮 ${sol.title}', style: ts(15, w900, p.ink)),
+        Text('${sol.topic} · solved by Awet', style: ts(12, w800, p.ink3)),
+        for (final (i, st) in sol.steps.indexed)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: p.coral, shape: BoxShape.circle),
+                child: Text('${i + 1}', style: ts(11.5, w900, p.onCoral)),
+              ),
+              Expanded(child: Text(st, style: body)),
+            ],
+          ),
+        Container(
+          margin: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: k.d.raised(p.sage.tile, radius: 12),
+          child: Text('Answer: ${sol.answer}', style: ts(14.5, w900, p.ink)),
+        ),
+      ],
+    );
+  }
+}
+
+/// 2.0 Policy B: this 4 came from another phone, so Awet's solver needs a code made for THIS phone.
+class _AwetLockedView extends StatelessWidget {
+  const _AwetLockedView({required this.onCode});
+  final VoidCallback onCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Kit.of(context), p = k.p;
+    final msg = UnlockStore.current?.legacyNotice ??
+        'Awet\u2019s solver is a new 4 2.0 feature. It needs a code made for this phone.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text('🔒 Awet\u2019s solver is locked on this phone', style: ts(15, w900, p.ink)),
+        Text(msg, style: ts(13.5, w700, p.ink2, height: 1.45)),
+        Text('Your old notes and exams stay open.', style: ts(12.5, w800, p.ink3)),
+        Press(
+          onTap: onCode,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            alignment: Alignment.center,
+            decoration: k.d.raised(p.coral, radius: 12),
+            child: Text('Enter a Bee Seller code', style: ts(14, w900, p.onCoral)),
+          ),
+        ),
+      ],
+    );
+  }
 }

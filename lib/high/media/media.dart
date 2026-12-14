@@ -191,7 +191,7 @@ class CreditsPage extends StatelessWidget {
         children: [
           Text(
             'Pictures and models are used under their open licences (public domain, CC0, CC BY, CC BY-SA). '
-            'Everything is stored in the app and works offline. Sources are listed so they can be checked.',
+            'Everything is stored in the app and works with no internet. Sources are listed so they can be checked.',
             style: ts(15, FontWeight.w600, p.ink2, height: 1.4),
           ),
           for (final c in l)

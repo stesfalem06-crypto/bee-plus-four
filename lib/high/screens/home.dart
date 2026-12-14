@@ -51,7 +51,7 @@ class HomePage extends StatelessWidget {
     final name = s.name ?? 'Student';
     final nQ = r.exams.fold(0, (a, e) => a + e.questions.length);
     final sub = st.fresh
-        ? '${thousands(nQ)} questions from ${r.subjects.length} subject${r.subjects.length > 1 ? 's' : ''} are ready — offline.'
+        ? '${thousands(nQ)} questions from ${r.subjects.length} subject${r.subjects.length > 1 ? 's' : ''} are ready.'
         : st.cur > 1
         ? "You're on a ${st.cur}-day streak. Keep it glowing!"
         : "Let's make today count.";
@@ -987,8 +987,8 @@ class _TutorBanner extends StatelessWidget implements Spaced {
   Widget build(BuildContext context) => Banner(
     tone: 'lilac',
     other: 'blue',
-    title: 'Ask 4, your tutor',
-    sub: 'Offline answers from your exam packs',
+    title: 'Ask Awet, your tutor',
+    sub: 'Step-by-step Math & Physics, plus your notes',
     btn: 'Ask now',
     onTap: () => Routes.tutor(context),
     margin: bareM(context, this, blockMargin),

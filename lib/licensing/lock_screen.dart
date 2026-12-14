@@ -655,7 +655,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
               Text('4', textAlign: TextAlign.center, style: _ts(42, FontWeight.w900, const Color(0xFFFFFFFF))),
               const SizedBox(height: 6),
               Text(
-                'Grade 9\u201312  \u00b7  Offline  \u00b7  Notes and exams',
+                'Grade 9\u201312  \u00b7  Notes and exams  \u00b7  Awet tutor',
                 textAlign: TextAlign.center,
                 style: _ts(15, FontWeight.w700, const Color(0xFFFFE7D4)),
               ),

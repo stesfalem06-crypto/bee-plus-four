@@ -28,14 +28,14 @@ class CoachStep {
 }
 
 final kCoachSteps = <CoachStep>[
-  const CoachStep('Welcome to 4', 'Grade 9–12 notes, practice and matric prep. Everything works offline.'),
+  const CoachStep('Welcome to 4', 'Grade 9–12 notes, practice and matric prep. Everything works with no internet.'),
   CoachStep('Pick your grade', 'Each grade opens its subjects, units and notes.', () => CoachKeys.grade),
   CoachStep('Quote of the day', 'A new card every day. Tap All to see more.', () => CoachKeys.quotes),
   CoachStep('Study Coach', 'Help with exams, stress and study habits.', () => CoachKeys.studyCoach),
   CoachStep('Notes', 'Every textbook, unit by unit, with memory tricks and quick games.', () => CoachKeys.tab(HighTab.notes)),
   CoachStep('Exercise', 'Practice questions sorted by grade, subject and unit.', () => CoachKeys.tab(HighTab.exercise)),
   CoachStep('Matric', 'Past matric and model exams, each with answers and worked steps.', () => CoachKeys.tab(HighTab.matric)),
-  CoachStep('Tutor', 'Ask about any topic and 4 explains it from the books on this phone.', () => CoachKeys.tab(HighTab.tutor)),
+  CoachStep('Tutor', 'Ask Awet about any topic, or give her a Math or Physics problem: she solves it step by step.', () => CoachKeys.tab(HighTab.tutor)),
   CoachStep('Extra resources', 'PDFs, videos and reels from your teacher. Copy them in, then tap Refresh.', () => CoachKeys.resources),
   CoachStep('Settings', 'Your name, theme, updates, and this tour again.', () => CoachKeys.settings),
 ];
