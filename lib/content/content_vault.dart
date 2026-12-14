@@ -33,7 +33,7 @@ const _hdr = 21;
 
 /// true for every asset path whose plain file is NOT in the APK any more (see tool/content_assets.txt)
 bool isContentAsset(String path) =>
-    path.startsWith('assets/high/') && !path.startsWith('assets/high/fonts/') && !path.startsWith('assets/high/howto/');
+    path.startsWith('assets/high/') && !path.startsWith('assets/high/fonts/') && !path.startsWith('assets/high/howto/') && !path.startsWith('assets/high/hero/');
 
 /// blob file name of an asset path (same rule as tool/encrypt_assets.py)
 String contentBlobName(String path) => crypto.sha256.convert(utf8.encode('four-content-v1|$path')).toString().substring(0, 32);
