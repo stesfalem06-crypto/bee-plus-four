@@ -223,7 +223,7 @@ void main() {
       expect((await again.applyPayload(sellerCode(hw, nonce: '0badc0df'))).isOk, isTrue);
     });
 
-    test('Smart Switch copy of an unlocked 1.0.2 → relocks on the new phone with a friendly message', () async {
+    test('Smart Switch copy of an unlocked 1.0.2 → Policy B legacy copy (old content open, 2.0 features locked) with a friendly message', () async {
       // Smart Switch copied SharedPreferences (incl. flutter_secure_storage files), but not the Keystore.
       final phoneB = FakeGuard('b2b2b2b2b2b2b2b2', probe: const LegacyProbe(proofDataPresent: true, wrappedKeyPresent: true, pluginAliasPresent: false));
       var proofReads = 0;
@@ -236,7 +236,8 @@ void main() {
       await s.init();
       expect(s.lastDecision!.action, LaunchAction.relockMoved);
       expect(proofReads, 0, reason: 'decided from the probe alone, before secure storage is touched');
-      expect(s.isUnlocked, isFalse);
+      expect(s.isUnlocked, isTrue, reason: 'Policy B: old notes/exams stay open');
+      expect(s.hasFullAccess, isFalse, reason: 'Policy B: new 2.0 features locked');
       final id = await s.deviceId();
       expect(s.notice, contains(id));
       expect(s.notice, contains('Bee Seller'));
@@ -244,18 +245,19 @@ void main() {
       final r = await s.applyPayload(sellerCode(_oldId, nonce: '11112222'));
       expect(r.reason, UnlockFail.otherPhone);
       expect(r.error, contains(id));
-      // stays locked on the next launch (the relock is sealed for this phone)
+      // stays a legacy copy on the next launch (sealed for this phone)
       final again = await launch(phoneB, await snapshot());
-      expect(again.isUnlocked, isFalse);
+      expect(again.isUnlocked, isTrue);
+      expect(again.hasFullAccess, isFalse);
       expect(again.notice, contains(id));
       // a new Bee Seller code for this phone's id unlocks it and clears the message
       expect((await again.applyPayload(sellerCode(id, nonce: '33334444'))).isOk, isTrue);
-      expect(again.isUnlocked, isTrue);
+      expect(again.hasFullAccess, isTrue);
       expect(again.notice, isNull);
-      expect((await launch(phoneB, await snapshot())).isUnlocked, isTrue);
+      expect((await launch(phoneB, await snapshot())).hasFullAccess, isTrue);
     });
 
-    test('Smart Switch copy that was already opened with 1.0.2 on the new phone → relocks on update', () async {
+    test('Smart Switch copy that was already opened with 1.0.2 on the new phone → Policy B legacy copy on update', () async {
       // 1.0.2 touched secure storage on phone B: the plugin made a NEW RSA key, the copied wrapped key does not fit
       // (BadPadding), and the plugin read of the proof throws.
       final phoneB = FakeGuard('b7b7b7b7b7b7b7b7',
@@ -265,7 +267,8 @@ void main() {
       final s = UnlockStore(guard: phoneB, readLegacyProof: () async => throw Exception('Key mismatch'), enforceIntegrity: true);
       await s.init();
       expect(s.lastDecision!.action, LaunchAction.relockMoved);
-      expect(s.isUnlocked, isFalse);
+      expect(s.isUnlocked, isTrue, reason: 'Policy B: old notes/exams stay open');
+      expect(s.hasFullAccess, isFalse, reason: 'Policy B: new 2.0 features locked');
       expect(s.notice, contains(await s.deviceId()));
       expect((await s.applyPayload(sellerCode(_oldId, nonce: '55556666'))).reason, UnlockFail.otherPhone);
     });
@@ -298,8 +301,10 @@ void main() {
       final other = await launch(FakeGuard('d4d4d4d4d4d4d4d4'), prefs);
       expect(other.lastDecision!.action, LaunchAction.relockMoved);
       expect(other.isUnlocked, isFalse);
-      // strict builds would have relocked it
-      expect((await launch(FakeGuard('c3c3c3c3c3c3c3c3'), unlocked102(), strict: true)).isUnlocked, isFalse);
+      expect(s.hasFullAccess, isFalse, reason: 'Policy B: unverified 1.0.x unlock = legacy copy');
+      // strict builds: no proof counts as a copy → Policy B legacy (old content only)
+      final strict = await launch(FakeGuard('c3c3c3c3c3c3c3c3'), unlocked102(), strict: true);
+      expect(strict.hasFullAccess, isFalse);
     });
 
     test('root user flips "u" to true in the stored record → relocked as tampered', () async {

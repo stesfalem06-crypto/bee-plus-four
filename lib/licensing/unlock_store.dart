@@ -71,7 +71,11 @@ class UnlockStore {
 
   static Future<String?> _defaultReadProof() => const FlutterSecureStorage().read(key: legacyProofKey);
 
+  /// The store main.dart created (2.0: Awet's solver asks it for [hasFullAccess]).
+  static UnlockStore? current;
+
   Future<void> init() async {
+    current = this;
     _prefs = await SharedPreferences.getInstance();
     var ok = false;
     try {
@@ -106,6 +110,25 @@ class UnlockStore {
     if (s != null) return s.unlocked;
     return _prefs?.getBool(_flagKey) ?? false;
   }
+
+  /// 2.0 Policy B: true when NEW 2.0 features may open (honest buyer). A Smart-Switched / cloned 1.0.x copy keeps its
+  /// old notes and exams ([isUnlocked]) but gets false here until a fresh Bee Seller code is entered for this phone.
+  bool get hasFullAccess {
+    if (!isUnlocked) return false;
+    final s = _state;
+    if (s != null) return s.fullAccess;
+    return true; // no native guard (tests / desktop): same as 1.0.x
+  }
+
+  /// Policy B copy that arrived from another phone (old bundled notes/exams only; add-on resources stay locked).
+  bool get isMovedCopy => isUnlocked && _state?.origin == 'legacy-moved';
+
+  /// Notice for a Policy B legacy copy (shown by Awet's locked solver card), or null.
+  String? get legacyNotice => isLegacyOnly ? (_state?.notice ??
+      'Awet’s solver and the new 2.0 features need a code made for this phone. Show Bee Seller this phone’s ID.') : null;
+
+  /// Unlocked, but only the 1.0.x content (Policy B legacy copy).
+  bool get isLegacyOnly => isUnlocked && !hasFullAccess;
 
   /// Ids Bee Seller codes are accepted for on this phone.
   List<String> get acceptedIds => _state?.ids ?? [?_legacyDeviceId];
@@ -201,22 +224,56 @@ class UnlockStore {
           origin: d.action == LaunchAction.migrateVerified ? 'verified' : 'unverified',
           legacyId: legacyId,
           at: now,
+          // Policy B: only a 1.0.x unlock verified on THIS phone is an honest buyer; benefit-of-the-doubt = legacy
+          tier: d.action == LaunchAction.migrateVerified ? BindState.tierFull : BindState.tierLegacy,
         );
         await _save();
+      case LaunchAction.relockMoved when record == null || !record.body.contains('"t":'):
+        // 2.0 Policy B: a copy that WAS open (Smart Switch / backup / cloner) keeps its old notes and exams, so it
+        // still takes this update (which overwrites 1.0.2 and ends further transfers), but every new 2.0 feature
+        // stays locked until a code is made for THIS phone's id. Codes for the copied id are never accepted.
+        _state = BindState(
+          hw: currentHw,
+          ids: [currentHw],
+          unlocked: true,
+          nonces: prev?.nonces ?? legacyNonces,
+          origin: 'legacy-moved',
+          legacyId: legacyId,
+          notice: '4 was copied to this phone from another phone. Your old notes and exams stay open, but Awet’s '
+              'solver and the new 2.0 features need a code for this phone. Show Bee Seller this phone’s ID: $currentHw',
+          at: now,
+          tier: BindState.tierLegacy,
+        );
+        await _save();
+        try {
+          await const FlutterSecureStorage().delete(key: legacyProofKey);
+        } catch (_) {}
       case LaunchAction.relockMoved:
+        // a 2.0 record (already bound + tiered) moved to another phone: full relock, as in 1.0.3+
+        _state = BindState(
+          hw: currentHw,
+          ids: [currentHw],
+          unlocked: false,
+          nonces: prev?.nonces ?? legacyNonces,
+          origin: 'relock-moved',
+          legacyId: legacyId,
+          notice: '4 was copied to this phone from another phone, so it is locked again. '
+              'Every phone needs its own code. Show Bee Seller this phone’s ID: $currentHw',
+          at: now,
+        );
+        await _save();
+        try {
+          await const FlutterSecureStorage().delete(key: legacyProofKey);
+        } catch (_) {}
       case LaunchAction.relockTampered:
-        final moved = d.action == LaunchAction.relockMoved;
         _state = BindState(
           hw: currentHw,
           ids: [currentHw], // never the copied id: a code bought for the other phone must not open this one
           unlocked: false,
           nonces: prev?.nonces ?? legacyNonces,
-          origin: moved ? 'relock-moved' : 'relock-tampered',
+          origin: 'relock-tampered',
           legacyId: legacyId,
-          notice: moved
-              ? '4 was copied to this phone from another phone, so it is locked again. '
-                  'Every phone needs its own code. Show Bee Seller this phone\u2019s ID: $currentHw'
-              : '4\u2019s unlock on this phone was changed or damaged, so it is locked again. '
+          notice: '4\u2019s unlock on this phone was changed or damaged, so it is locked again. '
                   'Ask Bee Seller for a code for this phone\u2019s ID: $currentHw',
           at: now,
         );
@@ -355,7 +412,7 @@ class UnlockStore {
       return const UnlockResult.fail('This code was already used on this phone.', reason: UnlockFail.alreadyUsed);
     }
     if (s != null) {
-      _state = s.copyWith(unlocked: true, nonces: [...used, payload.nonce], origin: 'code', clearNotice: true, at: DateTime.now().millisecondsSinceEpoch);
+      _state = s.copyWith(unlocked: true, nonces: [...used, payload.nonce], origin: 'code', clearNotice: true, at: DateTime.now().millisecondsSinceEpoch, tier: BindState.tierFull);
       await _save();
     } else {
       await prefs.setBool(_flagKey, true);

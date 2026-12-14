@@ -47,7 +47,7 @@ class ResourceGate {
   }
 
   Future<GateMode> mode() async {
-    if (!unlock.isUnlocked) return _mode = GateMode.locked;
+    if (!unlock.isUnlocked || unlock.isMovedCopy) return _mode = GateMode.locked;
     if (_mode != null) return _mode!;
     return _mode = (await _proof()) != null ? GateMode.strong : GateMode.legacy;
   }

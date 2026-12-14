@@ -54,10 +54,23 @@ class BindState {
     this.legacyId,
     this.notice,
     this.at = 0,
-  })  : ids = _dedupe([hw, ...ids]),
+    String? tier,
+  })  : tier = tier ?? tierFor(origin),
+        ids = _dedupe([hw, ...ids]),
         nonces = List.unmodifiable(nonces);
 
   static const prefsKey = 'four_bind_v2';
+
+  /// 2.0 "Policy B" access tiers.
+  ///  * [tierFull]: honest buyer (code entered on this phone, or a 1.0.x unlock verified on this phone): everything.
+  ///  * [tierLegacy]: unlock that came from a Smart Switch / cloned / unverifiable 1.0.x copy: the OLD notes and
+  ///    exams stay open, every NEW 2.0 feature (Awet's solver, new content) stays locked until a fresh Bee Seller
+  ///    code is entered for THIS phone.
+  static const tierFull = 'full', tierLegacy = 'legacy';
+
+  /// Tier of a record written before 2.0 (no 't' key): only an unverified (benefit-of-the-doubt) unlock is legacy.
+  static String tierFor(String origin) =>
+      (origin == 'unverified' || origin == 'legacy-moved') ? tierLegacy : tierFull;
 
   /// Id shown on the lock screen (codes are made for it).
   final String hw;
@@ -76,6 +89,10 @@ class BindState {
   final String? notice;
   final int at;
 
+  /// [tierFull] or [tierLegacy] (meaningful only while [unlocked]).
+  final String tier;
+  bool get fullAccess => unlocked && tier == tierFull;
+
   static List<String> _dedupe(List<String> ids) {
     final seen = <String>{};
     return List.unmodifiable([for (final i in ids) if (i.isNotEmpty && seen.add(QrPayload.normalizeId(i))) i]);
@@ -86,7 +103,7 @@ class BindState {
     return n.isNotEmpty && ids.any((i) => QrPayload.normalizeId(i) == n);
   }
 
-  BindState copyWith({String? hw, List<String>? ids, bool? unlocked, List<String>? nonces, String? origin, String? notice, bool clearNotice = false, int? at}) => BindState(
+  BindState copyWith({String? hw, List<String>? ids, bool? unlocked, List<String>? nonces, String? origin, String? notice, bool clearNotice = false, int? at, String? tier}) => BindState(
         hw: hw ?? this.hw,
         ids: ids ?? this.ids,
         unlocked: unlocked ?? this.unlocked,
@@ -95,6 +112,7 @@ class BindState {
         legacyId: legacyId,
         notice: clearNotice ? null : (notice ?? this.notice),
         at: at ?? this.at,
+        tier: tier ?? this.tier,
       );
 
   Map<String, Object?> toJson() => {
@@ -107,6 +125,7 @@ class BindState {
         if (legacyId != null) 'l': legacyId,
         if (notice != null) 'r': notice,
         'at': at,
+        't': tier,
       };
 
   static BindState? fromJson(Object? j) {
@@ -120,6 +139,7 @@ class BindState {
       legacyId: j['l'] as String?,
       notice: j['r'] as String?,
       at: (j['at'] as num?)?.toInt() ?? 0,
+      tier: j['t'] as String?,
     );
   }
 }
