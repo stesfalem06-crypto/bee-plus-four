@@ -6,7 +6,6 @@ import '../theme/tokens.dart';
 import 'art.dart';
 import 'kit.dart';
 import '../theme/perf.dart';
-import '../state/app_state.dart' show HighScope;
 import '../screens/settings.dart' show SettingsPage;
 
 const kScreenBottom = 116.0;
@@ -205,8 +204,10 @@ class ScreenList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = collapse(children);
-    // while the first-run tour is on, build the whole Home list so every spotlight target exists (2.0 Home is taller)
-    final cache = HighScope.of(context).tourActive ? 6000.0 : Perf.cacheExtent(context);
+    // 2.0.2: the normal read-ahead always. 2.0 built the whole list (cacheExtent 6000) while the tour was on, also on a
+    // fresh install before the tour began (tourStep -1), which froze low-end phones. A tour step whose target is not
+    // built yet scrolls the Home list until it is (CoachMarks), so no step is skipped.
+    final cache = Perf.cacheExtent(context);
     return ScrollConfiguration(
       behavior: const NoGlow(),
       child: ListView.builder(

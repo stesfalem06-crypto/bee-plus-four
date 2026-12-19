@@ -11,6 +11,7 @@ import '../data/repository.dart';
 import 'links.dart';
 import 'page_gate.dart';
 import '../theme/perf.dart';
+import '../theme/device_ram.dart';
 import '../theme/tokens.dart' show Palette;
 import '../notes/jr/data/repository.dart' show NotesRepo;
 
@@ -88,6 +89,14 @@ class HighState extends ChangeNotifier {
   /// Flat look (solid soft colours, no blurred shadows): on unless the user picked "Clay" in Settings > Look.
   /// Stored as 'flat' (the old 'lite' switch is not carried over: flat is the new default for everyone).
   bool flat = false;
+
+  /// 2.0.2: the student picked Flat / 3D depth in Settings › Look (their choice wins over the RAM default).
+  bool lookChosen = false;
+
+  /// 2.0.2: Flat by default on phones with at most [kLowRamMb] of RAM. Null = RAM unknown (keep 3D depth).
+  static const kLowRamMb = 2048;
+  static bool? lowRamDefault;
+  static Future<int?> Function() readRamMb = totalRamMb;
 
   /// 2.0 skin (Home › Theme): frost (default) | clay | playful | forest | botanical. Stored as 'skin2'.
   String skin = 'frost';
@@ -330,6 +339,12 @@ class HighState extends ChangeNotifier {
         if (st != AppLifecycleState.resumed && _saveT != null) save();
       },
     );
+    try {
+        final mb = await readRamMb();
+        lowRamDefault = (mb != null && mb > 0) ? mb <= kLowRamMb : null;
+    } catch (_) {
+      lowRamDefault = null;
+    }
     final raw = _prefs!.getString(key);
     if (raw != null) {
       try {
@@ -338,19 +353,25 @@ class HighState extends ChangeNotifier {
         tourStep = -1;
         theme ??= 'light';
         lang = 'ti';
+        flat = lowRamDefault ?? false;
       }
     } else {
       tourStep = -1;
       theme = 'light';
       lang = 'ti';
+      flat = lowRamDefault ?? false;
     }
+    Perf.flat = flat;
   }
 
   void fromJson(Map<String, dynamic> o) {
     name = o['name'] as String?;
     theme = (o['theme'] as String?) ?? 'light';
-    // 2.0: depth (clay) is the default; only the NEW 'flat2' switch turns Flat on (the old 'flat' is not carried over)
-    flat = o['flat2'] == true;
+    // 2.0.2: a Look the student picked in Settings › Look ('lookSet2') is always kept. Otherwise the default depends on
+    // the phone: Flat on phones with 2 GB of RAM or less, 3D depth on stronger phones. A 2.0.x 'flat2': true can only
+    // come from picking Flat, so it counts as a choice; a stored 'flat2': false was written automatically.
+    lookChosen = o['lookSet2'] == true || o['flat2'] == true;
+    flat = lookChosen ? o['flat2'] == true : (lowRamDefault ?? false);
     Perf.flat = flat;
     skin = Palette.skinIds.contains(o['skin2']) ? o['skin2'] as String : (theme == 'dark' ? 'forest' : 'frost');
     lang = (o['lang'] as String?) == 'en' ? 'en' : 'ti';
@@ -380,6 +401,7 @@ class HighState extends ChangeNotifier {
     'name': name,
     'theme': theme,
     'flat2': flat,
+    if (lookChosen) 'lookSet2': true,
     'skin2': skin,
     'lang': lang,
     'cat': cat,
@@ -437,6 +459,7 @@ class HighState extends ChangeNotifier {
   }
 
   void setFlat(bool v) {
+    lookChosen = true;
     flat = v;
     Perf.setFlat(v);
     changed();

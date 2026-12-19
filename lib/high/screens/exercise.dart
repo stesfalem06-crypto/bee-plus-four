@@ -113,6 +113,7 @@ Widget _unitTile(BuildContext context, {required int grade, required String subj
   final extra = HighExercises.source.countFor(grade: grade, subject: subject, unitId: unitId ?? 'general');
   final n = s.repo.exerciseUnitCount(unitId ?? 'general|$grade|$subject') + (extra ?? 0), done = ids.where(s.answered).length, right = ids.where(s.ansOk).length;
   return Panel(
+    lite: true,
     padding: const EdgeInsets.all(14),
     onTap: () => openExercises(context, grade: grade, subject: subject, unitId: unitId, title: openTitle),
     child: Row(
@@ -210,6 +211,7 @@ class _ExerciseUnitPageState extends State<ExerciseUnitPage> {
   Widget _item(BuildContext c, HighExercise e, int i) {
     final k = Kit.of(c), p = k.p, pick = _picked[e.id];
     return Panel(
+      lite: true,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

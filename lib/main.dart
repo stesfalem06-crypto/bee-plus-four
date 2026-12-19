@@ -63,6 +63,8 @@ class _FourRootState extends State<FourRoot> {
   void initState() {
     super.initState();
     _life;
+    // 2.0.2: the launch clock reading's Keystore re-seal + 4 AI check run right after the first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.unlock.finishStartup());
     _strict = widget.unlock.lastEnv?.strictBlock == true ? widget.unlock.lastEnv : null;
     widget.loading.then((s) {
       if (mounted) setState(() => _state = s);

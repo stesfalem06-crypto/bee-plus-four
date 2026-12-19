@@ -231,6 +231,7 @@ class _SubjTile extends StatelessWidget {
     final pr = k.s.subjectProgress(s, year, cat);
     return Panel(
       tone: l.tone,
+      lite: true,
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(14),
       onTap: () => Routes.subject(context, s, year: year, cat: cat),

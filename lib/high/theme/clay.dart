@@ -6,7 +6,7 @@
 // under keys and buttons, and a solid ring for selected keys. No mask blur, no gradient shaders, no clip, no offscreen
 // layer: a card costs 2-3 rrect draws, which old Mali / Adreno GPUs handle at 60 fps. The pressed look still changes:
 // the ledge shrinks and a top inner shadow ("pushed in") darkens the fill. Settings > Look > Clay brings the soft clay
-// shadows back (blurred outer shadows + cheap gradient bands for the inset ones).
+// shadows back (soft outer shadows drawn as layered translucent shapes since 2.0.2, no blur + cheap gradient bands for the inset ones).
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -261,6 +261,19 @@ extension ClayPress on ClayDecoration {
       !Perf.flat || t <= 0 ? this : copyWith(shadows: [...shadows, Shadow3.inset(0, 1, 1, 0, Color.fromRGBO(0, 0, 0, .16 * math.min(t, 1)))]);
 }
 
+/// Draws a CSS `box-shadow` blur as [_softLayers.length] stacked translucent rounded rects instead of a Gaussian mask
+/// blur. Layers are listed outermost first; each alpha is chosen so the stacked result follows the Gaussian falloff.
+const _softLayers = [(1.0, 0.30), (0.55, 0.36), (0.18, 0.55)]; // (spread in units of blur/2, share of the alpha)
+
+void paintSoftShadow(Canvas canvas, RRect base, double blur, Color color) {
+  final sigma = blur / 2;
+  final p = Paint();
+  for (final (k, share) in _softLayers) {
+    p.color = withA(color, color.a * share);
+    canvas.drawRRect(k == 0 ? base : _ClayPainter._spread(base, sigma * k), p);
+  }
+}
+
 class _ClayPainter extends BoxPainter {
   _ClayPainter(this.d);
   final ClayDecoration d;
@@ -286,13 +299,18 @@ class _ClayPainter extends BoxPainter {
     final rect = offset & size;
     final rr = d.radius.resolve(TextDirection.ltr).toRRect(rect).scaleRadii();
     if (Perf.flat) return (_flat ??= _FlatLook.of(d)).paint(canvas, rr);
-    // Clay (opt-in): outer shadows, bottom-most (last in CSS) first. A blurred rounded rect is drawn analytically by
-    // both Skia and Impeller.
+    // 2.0.2: "3D depth" outer shadows. A blurred rounded rect (MaskFilter.blur) is cheap on newer GPUs but costs a
+    // blur pass per shadow per card on old Mali / Adreno GPUs, which made scrolling stutter on low-end phones.
+    // A blurred shadow is now drawn as 3 solid, translucent rounded rects that grow outwards (largest and faintest
+    // first), which looks soft without any blur. Hard shadows (blur 0) are still one draw.
     for (final s in d.shadows.reversed) {
       if (s.inset || s.color.a == 0) continue;
-      final p = Paint()..color = s.color;
-      if (s.blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, s.blur / 2);
-      canvas.drawRRect(_spread(rr, s.spread).shift(Offset(s.dx, s.dy)), p);
+      final base = _spread(rr, s.spread).shift(Offset(s.dx, s.dy));
+      if (s.blur <= 0) {
+        canvas.drawRRect(base, Paint()..color = s.color);
+        continue;
+      }
+      paintSoftShadow(canvas, base, s.blur, s.color);
     }
     // backgrounds, bottom-most first
     for (final f in d.fills.reversed) {

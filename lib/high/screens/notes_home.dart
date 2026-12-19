@@ -79,6 +79,7 @@ class BookTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Kit.of(context).p, lk = book.look;
     return Panel(
+      lite: true,
       padding: const EdgeInsets.all(14),
       onTap: () => Routes.notesBook(context, book.id),
       child: Row(

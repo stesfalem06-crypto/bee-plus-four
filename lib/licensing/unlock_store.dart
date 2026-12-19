@@ -130,9 +130,35 @@ class UnlockStore {
     return _eff > w ? _eff : w;
   }
 
+  /// 2.0.2: the launch clock reading and its re-seal stay on the launch path, but the 4 AI app check (a
+  /// PackageManager query) waits until after the first frame ([finishStartup]), so opening the app is not held up.
+  bool _startupPending = false;
+  Future<void>? _startupDone;
+
+  /// Runs the deferred part of the launch clock reading (4 AI check + re-seal). Safe to call more than once; other
+  /// callers that rely on the sealed record or the 4 AI result await it first.
+  Future<void> finishStartup() => _startupDone ??= _finishStartup();
+
+  Future<void> _finishStartup() async {
+    if (!_startupPending) return;
+    _startupPending = false;
+    try {
+      final s = _state;
+      if (s == null || !s.fullAccess || s.awet) return;
+      var ai = false;
+      try {
+        ai = await _fourAi();
+      } catch (_) {}
+      if (ai && _state == s) {
+        _state = s.copyWith(awet: true, awetBy: '4ai');
+        await _save();
+      }
+    } catch (_) {}
+  }
+
   /// One clock reading: advances the rollback guard, starts the clone grace / Awet trial, checks the 4 AI app,
-  /// and re-seals the record. Guarded mode only.
-  Future<void> _tick({bool checkFourAi = true}) async {
+  /// and re-seals the record. Guarded mode only. [persist] false = keep the result in memory only (launch).
+  Future<void> _tick({bool checkFourAi = true, bool persist = true}) async {
     final s0 = _state;
     if (s0 == null) return;
     var c = (boot: -1, elapsed: 0);
@@ -173,11 +199,17 @@ class UnlockStore {
       if (ai) s = s.copyWith(awet: true, awetBy: '4ai');
     }
     _state = s;
-    await _save();
+    if (persist) {
+      _startupPending = false;
+      await _save();
+    } else {
+      _startupPending = true;
+    }
   }
 
   /// On resume: a new clock reading (at most every 10 minutes) and the 4 AI check. Returns [isUnlocked].
   Future<bool> refresh() async {
+    await finishStartup();
     if (_state != null && (_now() - _lastTickWall).abs() > 10 * 60 * 1000) {
       try {
         await _tick();
@@ -433,7 +465,10 @@ class UnlockStore {
           await const FlutterSecureStorage().delete(key: legacyProofKey);
         } catch (_) {}
     }
-    await _tick();
+    // 2.0.2: the clock reading + re-seal stay on the launch path (a rollback must be on disk before the app can be
+    // killed); only the 4 AI app check is deferred to after the first frame (finishStartup).
+    await _tick(checkFourAi: false);
+    _startupPending = _state != null;
     return true;
   }
 
@@ -514,10 +549,22 @@ class UnlockStore {
     final ks = await _guard.keystoreMac(SealedRecord.ksData(body), create: true);
     final rec = SealedRecord(body, ks.status == KsStatus.ok ? ks.mac : null, SealedRecord.softwareMac(body, s.hw));
     final prefs = _prefs!;
-    await prefs.setString(BindState.prefsKey, rec.encode());
+    // 2.0.2: skip writes that would store exactly what is already stored
+    final enc = rec.encode();
+    if (prefs.getString(BindState.prefsKey) != enc) await prefs.setString(BindState.prefsKey, enc);
     // keep the 1.0.2 keys consistent (they are no longer trusted while the guard works)
-    await prefs.setBool(_flagKey, s.unlocked);
-    await prefs.setStringList(_nonceKey, s.nonces);
+    if (prefs.getBool(_flagKey) != s.unlocked) await prefs.setBool(_flagKey, s.unlocked);
+    final oldNonces = prefs.getStringList(_nonceKey);
+    if (oldNonces == null || oldNonces.length != s.nonces.length || !_sameList(oldNonces, s.nonces)) {
+      await prefs.setStringList(_nonceKey, s.nonces);
+    }
+  }
+
+  static bool _sameList(List<String> a, List<String> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   // ── codes ─────────────────────────────────────────────────────────────────────────────────────
@@ -525,6 +572,7 @@ class UnlockStore {
   /// [forAwet]: entered from Awet's unlock screen. A valid fresh code then also unlocks Awet's solver for good.
   /// A fresh code entered while this phone already has full access is a second purchase, so it unlocks Awet too.
   Future<UnlockResult> applyPayload(String raw, {bool forAwet = false}) async {
+    await finishStartup();
     final text = raw.trim();
     if (blockedReason != null) return UnlockResult.fail(blockedReason, reason: UnlockFail.blocked);
     if (text.isEmpty) {

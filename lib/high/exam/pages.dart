@@ -412,6 +412,7 @@ class _ExamSubjectPageState extends State<ExamSubjectPage> {
               () {
                 final ep = s.examProgress(e), other = e.questions.length - e.scored.length, flags = e.questions.where((q) => q.reviewFlag != null).length;
                 return Panel(
+                  lite: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -583,6 +584,7 @@ class _MistakesPageState extends State<MistakesPage> {
                 () {
                   final q = r.byId[id]!, a = s.ans(id), lk = look(q.exam.subject), pt = r.primaryTopic(q);
                   return Panel(
+                    lite: true,
                     margin: const EdgeInsets.symmetric(vertical: 12),
                     padding: const EdgeInsets.all(14),
                     onTap: () => HighNav.of(context).push(q.exam.isExercise ? QuizPage(ids: [id], title: q.exam.name, sub: q.exam.year) : PracticePage(examId: q.exam.id, focus: id)),

@@ -466,7 +466,7 @@ class SectionLabel extends StatelessWidget implements Spaced {
 
 /// `.card` / `.tile.t-x`: puffy panel; tappable panels get the pressed-in state
 class Panel extends StatelessWidget implements Spaced {
-  const Panel({super.key, required this.child, this.tone, this.padding = const EdgeInsets.all(16), this.margin = const EdgeInsets.symmetric(vertical: 14), this.radius = R.lg, this.onTap, this.fills, this.clip = false, this.label});
+  const Panel({super.key, required this.child, this.tone, this.padding = const EdgeInsets.all(16), this.margin = const EdgeInsets.symmetric(vertical: 14), this.radius = R.lg, this.onTap, this.fills, this.clip = false, this.label, this.lite = false});
   final Widget child;
   final String? tone;
   final EdgeInsets padding, margin;
@@ -475,6 +475,9 @@ class Panel extends StatelessWidget implements Spaced {
   final List<Fill>? fills;
   final bool clip;
   final String? label;
+
+  /// 2.0.2: list rows / repeated scroll items use the lighter shadow set in the 3D depth look
+  final bool lite;
   @override
   EdgeInsets get blockMargin => margin;
   @override
@@ -487,10 +490,10 @@ class Panel extends StatelessWidget implements Spaced {
       deco = d.tileWith(t ?? k.p.peach, fills!, radius: radius);
       pd = d.tileWith(t ?? k.p.peach, fills!, radius: radius, pressed: true);
     } else if (t != null) {
-      deco = d.tile(t, radius: radius);
+      deco = d.tile(t, radius: radius, lite: lite);
       pd = d.tilePressed(t, radius: radius);
     } else {
-      deco = d.card(radius: radius);
+      deco = d.card(radius: radius, lite: lite);
       pd = d.cardPressed(radius: radius);
     }
     Widget c = Padding(padding: padding, child: child);

@@ -49,7 +49,8 @@ class Deco {
       );
   ClayDecoration cardPressed({double radius = R.lg}) =>
       ClayDecoration(radius: _r(radius), fills: puffyFill(p.surface, p.cardDeep), shadows: puffyPressedShadows(p.cardDeep));
-  ClayDecoration tile(Tone t, {double radius = R.lg}) => ClayDecoration(radius: _r(radius), fills: puffyFill(t.tile, t.deep), shadows: puffyShadows(t.deep));
+  ClayDecoration tile(Tone t, {double radius = R.lg, bool lite = false}) =>
+      ClayDecoration(radius: _r(radius), fills: puffyFill(t.tile, t.deep), shadows: lite ? litePuffyShadows(t.deep) : puffyShadows(t.deep));
   ClayDecoration tilePressed(Tone t, {double radius = R.lg}) =>
       ClayDecoration(radius: _r(radius), fills: puffyFill(t.tile, t.deep), shadows: puffyPressedShadows(t.deep));
 

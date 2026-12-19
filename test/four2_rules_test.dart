@@ -38,6 +38,7 @@ class Phone {
       now: () => wall,
     );
     await s.init();
+    await s.finishStartup(); // 2.0.2: the 4 AI app check runs right after the first frame
     return s;
   }
 }

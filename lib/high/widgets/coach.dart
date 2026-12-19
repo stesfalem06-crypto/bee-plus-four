@@ -50,6 +50,7 @@ class CoachMarks extends StatefulWidget {
 class _CoachMarksState extends State<CoachMarks> {
   List<CoachStep> get _all => widget.steps ?? kCoachSteps;
   Rect? _hole; // spotlight circle bounds in this widget's coordinates
+  final _absent = <int>{}; // 2.0.2: steps whose card was not found even after scrolling the list
   int _shownFor = -2;
   List<int> _live = const []; // steps whose target exists right now
 
@@ -117,15 +118,75 @@ class _CoachMarksState extends State<CoachMarks> {
     s.coachNext(_all.length);
   }
 
+  /// Scrolls the vertical list on screen down, a bit less than one screen at a time, until [target] is built (or the
+  /// end of the list / a few screens). Returns true when the target exists afterwards.
+  Future<bool> _revealTarget(GlobalKey Function() target) async {
+    final scrollable = _verticalScrollable();
+    if (scrollable == null) return false;
+    final pos = scrollable.position;
+    for (var i = 0; i < 8; i++) {
+      if (!pos.hasContentDimensions || pos.pixels >= pos.maxScrollExtent - 1) break;
+      final next = math.min(pos.pixels + pos.viewportDimension * .8, pos.maxScrollExtent);
+      pos.jumpTo(next);
+      // schedule a frame: in a test (or when nothing else asks for one) endOfFrame alone would never complete
+      WidgetsBinding.instance.scheduleFrame();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return false;
+      if (target().currentContext != null) return true;
+    }
+    return target().currentContext != null;
+  }
+
+  /// the first vertical scrollable under the coach overlay's parent (the Home list while the tour is on Home)
+  ScrollableState? _verticalScrollable() {
+    ScrollableState? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is ScrollableState) {
+        final st = e.state as ScrollableState;
+        if (axisDirectionToAxis(st.axisDirection) == Axis.vertical) {
+          found = st;
+          return;
+        }
+      }
+      e.visitChildren(visit);
+    }
+
+    Element root = context as Element;
+    root.visitAncestorElements((e) {
+      root = e;
+      return true;
+    });
+    root.visitChildren(visit);
+    return found;
+  }
+
   /// Finds the current target on screen (scrolling it into view first) and sizes the circle around it.
   Future<void> _locate(HighState s) async {
     if (!mounted) return;
     final nav = HighNav.of(context);
     if (nav.current != HighTab.home) nav.tab(HighTab.home);
     // keep steps already seen: a long Home list drops cards that scrolled far away (their keys lose context)
-    final seen = _live.toSet();
-    _live = [for (var i = 0; i < _all.length; i++) if (seen.contains(i) || _all[i].target == null || _all[i].target!().currentContext != null) i];
+    // 2.0.2: the Home list only builds cards near the screen, so a step whose card is further down has no context yet.
+    // Such a step stays in the tour (the count stays right, e.g. "Step 1 of 10"); it is only dropped when it is
+    // reached and scrolling the list does not bring its card up (the card is really not on Home, e.g. Extra resources
+    // hidden). Steps already shown are kept, as before.
+    _live = [
+      for (var i = 0; i < _all.length; i++)
+        if (!_absent.contains(i)) i,
+    ];
     var step = math.max(0, s.tourStep ?? 0);
+    final target = step < _all.length ? _all[step].target : null;
+    if (target != null && target().currentContext == null) {
+      final found = await _revealTarget(target);
+      if (!mounted) return;
+      if (!found) {
+        _absent.add(step);
+        _live = [for (final i in _live) if (i != step) i];
+      } else if (!_live.contains(step)) {
+        _live = [..._live, step]..sort();
+      }
+    }
     if (!_live.contains(step)) {
       final nxt = _live.where((x) => x > step);
       if (nxt.isEmpty) return s.skipTour();

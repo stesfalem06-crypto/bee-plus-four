@@ -103,7 +103,7 @@ class Dim extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (opacity >= 1) return child;
-    if (!flatNow) return Opacity(opacity: opacity, child: child);
+    // 2.0.2: the colour veil in both looks (3D depth used an Opacity = one offscreen layer per dimmed option)
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(color: over.withValues(alpha: (1 - opacity).clamp(0.0, 1.0)), borderRadius: radius),

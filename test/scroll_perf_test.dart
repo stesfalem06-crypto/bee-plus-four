@@ -12,6 +12,7 @@ import 'package:high/high/notes/jr/data/repository.dart';
 import 'package:high/high/notes/jr/screens/unit_page.dart';
 import 'package:high/high/screens/notes_home.dart';
 import 'package:high/high/state/app_state.dart';
+import 'package:high/high/theme/device_ram_io.dart' show parseMemTotalMb;
 import 'package:high/high/theme/perf.dart';
 import 'package:high/high/widgets/page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -115,5 +116,46 @@ void main() {
     final top = t.getTopLeft(card).dy;
     expect(top, inInclusiveRange(0, 760));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('2.0.2: Flat by default on phones with 2 GB RAM or less, unless the student picked a Look', (t) async {
+    addTearDown(() => HighState.readRamMb = () async => 16000);
+    Future<HighState> load(Map<String, Object?>? saved, int? mb) async {
+      HighState.readRamMb = () async => mb;
+      SharedPreferences.setMockInitialValues(saved == null ? {} : {HighState.key: jsonEncode(saved)});
+      final s = HighState(repo, await SharedPreferences.getInstance(), notes);
+      await s.load();
+      return s;
+    }
+
+    expect(parseMemTotalMb('MemTotal:        1945123 kB\nMemFree: 1 kB\n'), 1899);
+    expect(parseMemTotalMb('nothing'), isNull);
+
+    // fresh install
+    expect((await load(null, 1900)).flat, isTrue, reason: '2 GB phone: Flat');
+    expect((await load(null, 2048)).flat, isTrue, reason: 'exactly 2 GB: Flat');
+    expect((await load(null, 2800)).flat, isFalse, reason: '3 GB phone: 3D depth');
+    expect((await load(null, null)).flat, isFalse, reason: 'RAM unknown: keep 3D depth');
+
+    // updated from 2.0.x: 'flat2': false was written automatically, so the RAM default applies
+    expect((await load({'v': 2, 'name': 'Hana', 'flat2': false}, 1900)).flat, isTrue);
+    expect((await load({'v': 2, 'name': 'Hana', 'flat2': false}, 3800)).flat, isFalse);
+    // picked Flat in 2.0.x: kept on any phone
+    expect((await load({'v': 2, 'name': 'Hana', 'flat2': true}, 3800)).flat, isTrue);
+
+    // picked 3D depth in Settings on a 2 GB phone: respected, and saved as a choice
+    final s = await load({'v': 2, 'name': 'Hana'}, 1900);
+    expect(s.flat, isTrue);
+    s.lookChosen = true; // what Settings › Look does (setFlat), without reassembleApplication in a test
+    s.flat = false;
+    expect(s.flat, isFalse);
+    expect(s.toJson()['lookSet2'], isTrue);
+    await s.save();
+    final again = await load(s.toJson(), 1900);
+    expect(again.flat, isFalse, reason: 'explicit 3D depth survives a restart on a 2 GB phone');
+    again.lookChosen = true;
+    again.flat = true;
+    await again.save();
+    expect((await load(again.toJson(), 3800)).flat, isTrue, reason: 'explicit Flat survives on a strong phone');
   });
 }

@@ -335,6 +335,7 @@ class ResFolderTile extends StatelessWidget {
     // grade / unit number in the badge ("9", "1"); subjects show their icon
     final badge = kind == 'g' ? v : (kind == 'u' || kind == 'c' ? RegExp(r'\d+').firstMatch(v)?.group(0)?.replaceFirst(RegExp(r'^0+(?=\d)'), '') : null);
     return Panel(
+      lite: true,
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(10),
       onTap: onTap,
@@ -448,6 +449,7 @@ class ResourceTile extends StatelessWidget {
     final p = Kit.of(context).p, m = entry.meta;
     final canDelete = entry.deletable && onDelete != null;
     final panel = Panel(
+      lite: true,
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(10),
       onTap: selecting ? (entry.deletable ? onSelect : null) : () => openResource(context, entry, scope: scope),
